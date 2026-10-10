@@ -74,6 +74,8 @@ async function onAction(conv: Conversation, id: string, deps: Deps): Promise<Rep
       return onNext(conv, arg, deps);
     case 'plan':
       return selectPlan(conv, arg, deps);
+    case 'event':
+      return selectEvent(conv, arg, deps);
     case 'ask': {
       const entry = deps.content.faq.find((f) => f.id === arg);
       return entry
@@ -220,9 +222,7 @@ function setGoal(conv: Conversation, key: string | undefined, deps: Deps): Promi
   return toState(conv, 'SELECT_NEXT_ACTION', deps);
 }
 
-/** Phase 5 replaces the events link-out below with a full flow. */
 async function onNext(conv: Conversation, kind: string | undefined, deps: Deps): Promise<Reply> {
-  const { links } = deps.content;
   switch (kind) {
     case 'human':
       return toState(conv, 'HUMAN_HANDOFF', deps);
@@ -237,10 +237,10 @@ async function onNext(conv: Conversation, kind: string | undefined, deps: Deps):
       return toState(conv, 'MEMBERSHIP_COMPARE', deps);
     case 'events':
       conv.flow = 'event';
-      return {
-        text: 'Upcoming events are listed on the Primewise website.',
-        buttons: [link('See upcoming events', links['events']), menuButton()],
-      };
+      conv.selectedEventId = null;
+      return toState(conv, 'EVENT_LIST', deps);
+    case 'eventinterest':
+      return conv.selectedEventId ? toState(conv, 'EVENT_COLLECT', deps) : toState(conv, 'EVENT_LIST', deps);
     case 'faq':
       return toState(conv, 'FAQ', deps);
     default:
@@ -261,6 +261,7 @@ interface CollectSpec {
 const COLLECT: Partial<Record<StateName, CollectSpec>> = {
   MEETING_COLLECT: { kind: 'meeting', flow: 'meeting', confirm: 'MEETING_CONFIRM' },
   HANDOFF_COLLECT: { kind: 'handoff', flow: 'handoff', confirm: 'HANDOFF_CONFIRM' },
+  EVENT_COLLECT: { kind: 'event', flow: 'event', confirm: 'EVENT_CONFIRM' },
   MEMBERSHIP_COLLECT: { kind: 'application', flow: 'membership', confirm: 'MEMBERSHIP_CONFIRM' },
 };
 
@@ -335,7 +336,19 @@ async function persistSubmission(
   }
 
   let reference: string;
-  if (spec.kind === 'application') {
+  if (spec.kind === 'event') {
+    const ev = conv.selectedEventId ? await deps.events.get(conv.selectedEventId, deps.now()) : null;
+    if (!ev) throw new Error('event no longer available');
+    const row = await store.createEventInterest({
+      conversationId: conv.id,
+      email: d.email,
+      eventId: ev.id,
+      eventTitle: ev.title,
+      eventDate: ev.date,
+    });
+    reference = shortRef(row.id);
+    await safeNotify(deps, { type: 'event_interest', reference, name: d.name, email: d.email, eventTitle: ev.title, eventDate: ev.date });
+  } else if (spec.kind === 'application') {
     reference = shortRef(lead.id);
     await safeNotify(deps, {
       type: 'membership_application',
@@ -372,7 +385,9 @@ function confirmReply(spec: CollectSpec, d: ContactData, reference: string, deps
   const what =
     spec.kind === 'meeting'
       ? "I've passed your request to the Primewise team. This is a request, not a confirmed slot: they'll contact you to arrange a time."
-      : spec.kind === 'application'
+      : spec.kind === 'event'
+        ? "I've noted your interest and passed it to the Primewise team. Registration itself is completed on the event page, so please register there to secure your place."
+        : spec.kind === 'application'
         ? "Your application is with the Primewise team. They review each profile before approval, and approval isn't guaranteed."
         : "I've passed your message to the Primewise team.";
   const buttons: Button[] = [];
@@ -398,6 +413,10 @@ export async function render(conv: Conversation, deps: Deps): Promise<Reply> {
       return humanHandoff(deps);
     case 'FAQ':
       return faqPrompt(deps);
+    case 'EVENT_LIST':
+      return eventList(conv, deps);
+    case 'EVENT_COLLECT':
+      return eventCollect(conv, deps);
     case 'MEMBERSHIP_COMPARE':
       return membershipCompare(conv, deps);
     case 'MEMBERSHIP_COLLECT':
@@ -482,6 +501,75 @@ function selectNextAction(conv: Conversation, deps: Deps): Reply {
       action('next:human', NEXT_LABEL.human, 'chip'),
       menuButton(),
     ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Events: always read from the EventProvider (never invented), past events are hidden.
+// Registration happens on the website; the bot can record interest so the team can follow up.
+// ---------------------------------------------------------------------------
+
+export function formatDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+async function eventList(conv: Conversation, deps: Deps): Promise<Reply> {
+  const list = await deps.events.listUpcoming(deps.now(), 5);
+  const tail: Button[] = [
+    link('All events on the website', deps.content.links['events']),
+    action('next:human', 'Talk to the team', 'chip'),
+    menuButton(),
+  ];
+  if (list.length === 0) {
+    return { text: "I don't see any upcoming events listed right now. The website has the latest.", buttons: tail };
+  }
+  return {
+    text: 'Here are the upcoming Primewise events. Pick one for details.',
+    cards: list.map((e) => ({
+      title: e.title,
+      subtitle: [formatDate(e.date), e.mode].filter(Boolean).join(' · '),
+      badge: e.category,
+      body: e.summary,
+      actionId: `event:${e.id}`,
+      ctaLabel: 'View details',
+    })),
+    buttons: tail,
+  };
+}
+
+async function selectEvent(conv: Conversation, id: string | undefined, deps: Deps): Promise<Reply> {
+  const ev = id ? await deps.events.get(id, deps.now()) : null;
+  if (!ev) return toState(conv, 'EVENT_LIST', deps);
+  conv.flow = 'event';
+  conv.selectedEventId = ev.id;
+  conv.state = 'EVENT_LIST';
+  return {
+    text:
+      `${ev.title}\n${formatDate(ev.date)}${ev.mode ? ` · ${ev.mode}` : ''}` +
+      `${ev.summary ? `\n\n${ev.summary}` : ''}\n\n` +
+      'Registration and any eligibility checks are handled on the event page.',
+    buttons: [
+      { ...link('Register on the website', ev.url), style: 'primary' },
+      action('next:eventinterest', 'Keep me posted', 'chip'),
+      action('next:events', 'Other events', 'chip'),
+      menuButton(),
+    ],
+  };
+}
+
+async function eventCollect(conv: Conversation, deps: Deps): Promise<Reply> {
+  const ev = conv.selectedEventId ? await deps.events.get(conv.selectedEventId, deps.now()) : null;
+  if (!ev) return eventList(conv, deps);
+  return {
+    text: `Leave your details and the team will keep you posted about ${ev.title}.`,
+    form: buildForm('event'),
+    buttons: [{ ...link('Register on the website', ev.url), style: 'primary' }, menuButton()],
   };
 }
 

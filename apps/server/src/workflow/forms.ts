@@ -4,7 +4,7 @@ import type { Form, FormField } from '../types';
 /** Bump when the consent wording changes, so each stored consent records exactly what was shown. */
 export const CONSENT_TEXT_VERSION = 'v1-2026-10';
 
-export type FormKind = 'meeting' | 'handoff' | 'application';
+export type FormKind = 'meeting' | 'handoff' | 'application' | 'event';
 
 export const TOPICS = [
   { value: 'membership', label: 'Membership' },
@@ -58,6 +58,16 @@ const FIELDS: Record<FormKind, { title: string; submit: string; fields: FormFiel
       f('phone', 'Phone (optional)', 'tel', { maxLength: 20 }),
       f('reason', 'What is this about?', 'select', { required: true, options: [...REASONS] }),
       f('message', 'How can we help?', 'textarea', { required: true, maxLength: 1000 }),
+      ...CONSENT_FIELDS,
+    ],
+  },
+  event: {
+    title: 'Keep me posted about this event',
+    submit: 'Save my interest',
+    fields: [
+      f('name', 'Full name', 'text', { required: true, maxLength: 100 }),
+      f('email', 'Email', 'email', { required: true, maxLength: 254 }),
+      f('phone', 'Phone (optional)', 'tel', { maxLength: 20 }),
       ...CONSENT_FIELDS,
     ],
   },
@@ -134,6 +144,7 @@ const SCHEMAS = {
     message: text(1000).min(5, 'Please tell us how we can help.'),
     reason: z.enum(REASONS.map((t) => t.value) as [string, ...string[]], { errorMap: () => ({ message: 'Please choose an option.' }) }),
   }),
+  event: z.object({ ...base }),
   application: z.object({
     ...base,
     company: text(150).min(2, 'Please enter your company.'),

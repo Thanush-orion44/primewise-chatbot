@@ -2,6 +2,7 @@ import type { Conversation, LeadStatus } from './types';
 import {
   furthest,
   type Consent,
+  type EventInterest,
   type Lead,
   type LeadInput,
   type MeetingRequest,
@@ -143,6 +144,21 @@ export class SupabaseStore implements Store {
       body: { conversation_id: m.conversationId, email: m.email.toLowerCase(), name: m.name, topic: m.topic, message: m.message ?? null },
     });
     return { ...m, email: m.email.toLowerCase(), id: row!['id']!, status: 'requested', createdAt: row!['created_at']! };
+  }
+
+  async createEventInterest(e: Omit<EventInterest, 'id' | 'createdAt'>): Promise<EventInterest> {
+    const [row] = await this.rest<Record<string, string>[]>('event_interests', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: {
+        conversation_id: e.conversationId,
+        email: e.email.toLowerCase(),
+        event_id: e.eventId,
+        event_title: e.eventTitle,
+        event_date: e.eventDate,
+      },
+    });
+    return { ...e, email: e.email.toLowerCase(), id: row!['id']!, createdAt: row!['created_at']! };
   }
 }
 

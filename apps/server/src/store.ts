@@ -61,6 +61,17 @@ export interface MeetingRequest {
   createdAt: string;
 }
 
+export interface EventInterest {
+  id: string;
+  conversationId: string;
+  email: string;
+  eventId: string;
+  eventTitle: string;
+  /** YYYY-MM-DD (IST) */
+  eventDate: string;
+  createdAt: string;
+}
+
 export interface StoredMessage {
   conversationId: string;
   role: 'user' | 'bot';
@@ -83,6 +94,7 @@ export interface Store {
   recordConsent(c: Omit<Consent, 'id' | 'grantedAt'>): Promise<Consent>;
   createTicket(t: Omit<Ticket, 'id' | 'createdAt' | 'status'>): Promise<Ticket>;
   createMeeting(m: Omit<MeetingRequest, 'id' | 'createdAt' | 'status'>): Promise<MeetingRequest>;
+  createEventInterest(e: Omit<EventInterest, 'id' | 'createdAt'>): Promise<EventInterest>;
 }
 
 // ---------------------------------------------------------------------------
@@ -96,6 +108,7 @@ interface Snapshot {
   consents: Consent[];
   tickets: Ticket[];
   meetings: MeetingRequest[];
+  eventInterests?: EventInterest[];
 }
 
 const TTL_MS = 6 * 3600_000;
@@ -107,6 +120,7 @@ export class MemoryStore implements Store {
   protected consents: Consent[] = [];
   protected tickets: Ticket[] = [];
   protected meetings: MeetingRequest[] = [];
+  protected eventInterests: EventInterest[] = [];
 
   constructor(protected readonly clock: () => Date = () => new Date()) {}
 
@@ -181,7 +195,17 @@ export class MemoryStore implements Store {
     return row;
   }
 
+  async createEventInterest(e: Omit<EventInterest, 'id' | 'createdAt'>): Promise<EventInterest> {
+    const row: EventInterest = { ...e, email: e.email.toLowerCase(), id: randomUUID(), createdAt: this.clock().toISOString() };
+    this.eventInterests.push(row);
+    this.changed();
+    return row;
+  }
+
   // Read access used by the admin API and tests.
+  listEventInterests(): EventInterest[] {
+    return [...this.eventInterests].reverse();
+  }
   listLeads(): Lead[] {
     return [...this.leads.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
@@ -206,6 +230,7 @@ export class MemoryStore implements Store {
       consents: this.consents,
       tickets: this.tickets,
       meetings: this.meetings,
+      eventInterests: this.eventInterests,
     };
   }
 
@@ -216,6 +241,7 @@ export class MemoryStore implements Store {
     this.consents = s.consents ?? [];
     this.tickets = s.tickets ?? [];
     this.meetings = s.meetings ?? [];
+    this.eventInterests = s.eventInterests ?? [];
   }
 
   private prune(): void {
