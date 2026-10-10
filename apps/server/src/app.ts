@@ -7,6 +7,7 @@ import type { Config } from './config';
 import { redactPii } from './workflow/redact';
 import { newConversation, step } from './workflow/engine';
 import type { Reply } from './types';
+import { adminRoutes } from './routes/admin';
 import { wooRoutes } from './routes/woocommerce';
 import type { Deps } from './workflow/deps';
 import type { UserInput } from './types';
@@ -105,6 +106,10 @@ export async function buildApp({ config, deps }: AppOptions): Promise<FastifyIns
 
   if (config.WOO_WEBHOOK_SECRET) {
     await app.register(wooRoutes, { secret: config.WOO_WEBHOOK_SECRET, deps });
+  }
+
+  if (config.ADMIN_TOKEN) {
+    await app.register(adminRoutes, { token: config.ADMIN_TOKEN, deps });
   }
 
   return app;

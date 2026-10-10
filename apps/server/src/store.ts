@@ -83,6 +83,15 @@ export interface StoredMessage {
  * Persistence boundary. Implementations: MemoryStore (tests), FileStore (local dev),
  * SupabaseStore (production). Create-methods generate ids and timestamps.
  */
+export type AdminKind = 'leads' | 'tickets' | 'meetings' | 'event_interests';
+export interface AdminStats {
+  leadsByStatus: Record<string, number>;
+  leads: number;
+  openTickets: number;
+  meetingRequests: number;
+  eventInterests: number;
+}
+
 export interface Store {
   getConversation(id: string): Promise<Conversation | null>;
   saveConversation(conv: Conversation): Promise<void>;
@@ -95,6 +104,10 @@ export interface Store {
   createTicket(t: Omit<Ticket, 'id' | 'createdAt' | 'status'>): Promise<Ticket>;
   createMeeting(m: Omit<MeetingRequest, 'id' | 'createdAt' | 'status'>): Promise<MeetingRequest>;
   createEventInterest(e: Omit<EventInterest, 'id' | 'createdAt'>): Promise<EventInterest>;
+
+  /** Newest first. Used by the admin API. */
+  adminList(kind: AdminKind, limit: number): Promise<Record<string, unknown>[]>;
+  adminStats(): Promise<AdminStats>;
 }
 
 // ---------------------------------------------------------------------------
@@ -200,6 +213,24 @@ export class MemoryStore implements Store {
     this.eventInterests.push(row);
     this.changed();
     return row;
+  }
+
+  async adminList(kind: AdminKind, limit: number): Promise<Record<string, unknown>[]> {
+    const rows: object[] =
+      kind === 'leads' ? this.listLeads() : kind === 'tickets' ? this.listTickets() : kind === 'meetings' ? this.listMeetings() : this.listEventInterests();
+    return rows.slice(0, limit) as Record<string, unknown>[];
+  }
+
+  async adminStats(): Promise<AdminStats> {
+    const leadsByStatus: Record<string, number> = {};
+    for (const l of this.leads.values()) leadsByStatus[l.status] = (leadsByStatus[l.status] ?? 0) + 1;
+    return {
+      leadsByStatus,
+      leads: this.leads.size,
+      openTickets: this.tickets.filter((t) => t.status === 'open').length,
+      meetingRequests: this.meetings.length,
+      eventInterests: this.eventInterests.length,
+    };
   }
 
   // Read access used by the admin API and tests.

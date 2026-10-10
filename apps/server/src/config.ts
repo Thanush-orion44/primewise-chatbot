@@ -30,6 +30,8 @@ const schema = z.object({
   NOTIFY_WEBHOOK_SECRET: z.string().optional(),
   /** Shared secret set on the WooCommerce webhook. Enables POST /webhooks/woocommerce. */
   WOO_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** 24+ chars. Enables the read-only /admin API (leads, tickets, CSV export). */
+  ADMIN_TOKEN: z.string().min(24).optional(),
   KNOWLEDGE_DIR: z.string().default(path.resolve(here, '../../../knowledge')),
 });
 

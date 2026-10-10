@@ -1,6 +1,8 @@
 import type { Conversation, LeadStatus } from './types';
 import {
   furthest,
+  type AdminKind,
+  type AdminStats,
   type Consent,
   type EventInterest,
   type Lead,
@@ -159,6 +161,30 @@ export class SupabaseStore implements Store {
       },
     });
     return { ...e, email: e.email.toLowerCase(), id: row!['id']!, createdAt: row!['created_at']! };
+  }
+
+  async adminList(kind: AdminKind, limit: number): Promise<Record<string, unknown>[]> {
+    const table = { leads: 'leads', tickets: 'support_tickets', meetings: 'meeting_requests', event_interests: 'event_interests' }[kind];
+    const order = kind === 'leads' ? 'updated_at.desc' : 'created_at.desc';
+    return this.rest<Record<string, unknown>[]>(table, { query: `select=*&order=${order}&limit=${Math.min(Math.max(limit, 1), 1000)}` });
+  }
+
+  async adminStats(): Promise<AdminStats> {
+    const [leads, tickets, meetings, interests] = await Promise.all([
+      this.rest<{ status: string }[]>('leads', { query: 'select=status&limit=100000' }),
+      this.rest<{ status: string }[]>('support_tickets', { query: 'select=status&limit=100000' }),
+      this.rest<unknown[]>('meeting_requests', { query: 'select=id&limit=100000' }),
+      this.rest<unknown[]>('event_interests', { query: 'select=id&limit=100000' }),
+    ]);
+    const leadsByStatus: Record<string, number> = {};
+    for (const l of leads) leadsByStatus[l.status] = (leadsByStatus[l.status] ?? 0) + 1;
+    return {
+      leadsByStatus,
+      leads: leads.length,
+      openTickets: tickets.filter((t) => t.status === 'open').length,
+      meetingRequests: meetings.length,
+      eventInterests: interests.length,
+    };
   }
 }
 

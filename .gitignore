@@ -9,3 +9,4 @@ coverage/
 apps/widget/demo/primewise-chatbot.js
 wordpress/*.zip
 wordpress/primewise-chatbot/assets/primewise-chatbot.js
+.data/
