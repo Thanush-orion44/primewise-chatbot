@@ -1,5 +1,7 @@
-import { offeringsForRole, type NextAction } from '../content';
-import type { Button, Conversation, Reply, Role, StateName, UserInput } from '../types';
+import { offeringsForRole, type NextAction, type Plan } from '../content';
+import { recommendPlan } from './recommend';
+import { furthest } from '../store';
+import type { Button, Card, Conversation, Reply, Role, StateName, UserInput } from '../types';
 import type { Deps, FaqAnswer } from './deps';
 import {
   buildForm,
@@ -70,6 +72,8 @@ async function onAction(conv: Conversation, id: string, deps: Deps): Promise<Rep
       return setGoal(conv, arg, deps);
     case 'next':
       return onNext(conv, arg, deps);
+    case 'plan':
+      return selectPlan(conv, arg, deps);
     case 'ask': {
       const entry = deps.content.faq.find((f) => f.id === arg);
       return entry
@@ -216,7 +220,7 @@ function setGoal(conv: Conversation, key: string | undefined, deps: Deps): Promi
   return toState(conv, 'SELECT_NEXT_ACTION', deps);
 }
 
-/** Phases 4 and 5 replace the membership and events link-outs below with full flows. */
+/** Phase 5 replaces the events link-out below with a full flow. */
 async function onNext(conv: Conversation, kind: string | undefined, deps: Deps): Promise<Reply> {
   const { links } = deps.content;
   switch (kind) {
@@ -230,10 +234,7 @@ async function onNext(conv: Conversation, kind: string | undefined, deps: Deps):
       return toState(conv, 'MEETING_COLLECT', deps);
     case 'membership':
       conv.flow = 'membership';
-      return {
-        text: 'Membership details and current plans are on the Primewise website.',
-        buttons: [link('View membership plans', links['membership']), menuButton()],
-      };
+      return toState(conv, 'MEMBERSHIP_COMPARE', deps);
     case 'events':
       conv.flow = 'event';
       return {
@@ -260,6 +261,7 @@ interface CollectSpec {
 const COLLECT: Partial<Record<StateName, CollectSpec>> = {
   MEETING_COLLECT: { kind: 'meeting', flow: 'meeting', confirm: 'MEETING_CONFIRM' },
   HANDOFF_COLLECT: { kind: 'handoff', flow: 'handoff', confirm: 'HANDOFF_CONFIRM' },
+  MEMBERSHIP_COLLECT: { kind: 'application', flow: 'membership', confirm: 'MEMBERSHIP_CONFIRM' },
 };
 
 const shortRef = (id: string): string => `PW-${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
@@ -321,7 +323,7 @@ async function persistSubmission(
     goal: conv.goal,
     source: spec.flow,
     status: 'captured',
-    notes: d.message,
+    notes: spec.kind === 'application' ? `Applied for plan: ${conv.selectedPlan ?? 'unknown'}. ${d.message ?? ''}`.trim() : d.message,
     conversationId: conv.id,
   });
   conv.leadId = lead.id;
@@ -333,7 +335,17 @@ async function persistSubmission(
   }
 
   let reference: string;
-  if (spec.kind === 'meeting') {
+  if (spec.kind === 'application') {
+    reference = shortRef(lead.id);
+    await safeNotify(deps, {
+      type: 'membership_application',
+      reference,
+      name: d.name,
+      email: d.email,
+      plan: conv.selectedPlan ?? 'unknown',
+      company: d.company,
+    });
+  } else if (spec.kind === 'meeting') {
     const m = await store.createMeeting({ conversationId: conv.id, email: d.email, name: d.name, topic: d.topic ?? 'other', message: d.message });
     reference = shortRef(m.id);
     await safeNotify(deps, { type: 'meeting_request', reference, name: d.name, email: d.email, topic: d.topic ?? 'other', message: d.message });
@@ -360,7 +372,9 @@ function confirmReply(spec: CollectSpec, d: ContactData, reference: string, deps
   const what =
     spec.kind === 'meeting'
       ? "I've passed your request to the Primewise team. This is a request, not a confirmed slot: they'll contact you to arrange a time."
-      : "I've passed your message to the Primewise team.";
+      : spec.kind === 'application'
+        ? "Your application is with the Primewise team. They review each profile before approval, and approval isn't guaranteed."
+        : "I've passed your message to the Primewise team.";
   const buttons: Button[] = [];
   if (spec.kind === 'meeting' && links['booking']) buttons.push(link('Pick a time yourself', links['booking']));
   buttons.push(menuButton());
@@ -384,6 +398,12 @@ export async function render(conv: Conversation, deps: Deps): Promise<Reply> {
       return humanHandoff(deps);
     case 'FAQ':
       return faqPrompt(deps);
+    case 'MEMBERSHIP_COMPARE':
+      return membershipCompare(conv, deps);
+    case 'MEMBERSHIP_COLLECT':
+      return applicationForm(conv, deps);
+    case 'MEMBERSHIP_CHECKOUT':
+      return checkoutReply(conv, deps);
     case 'MEETING_COLLECT':
       return meetingCollect(deps);
     case 'HANDOFF_COLLECT':
@@ -462,6 +482,89 @@ function selectNextAction(conv: Conversation, deps: Deps): Reply {
       action('next:human', NEXT_LABEL.human, 'chip'),
       menuButton(),
     ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Membership: compare verified plans, hand off to the official checkout (or an approval form).
+// The bot never takes payment and never says a purchase succeeded: the WooCommerce webhook
+// (see routes/woocommerce.ts) is what marks a lead as converted.
+// ---------------------------------------------------------------------------
+
+const MAX_BULLETS = 5;
+
+function planCard(plan: Plan, recommended: boolean): Card {
+  const shown = plan.highlights.slice(0, MAX_BULLETS);
+  const extra = plan.highlights.length - shown.length;
+  return {
+    title: plan.name,
+    subtitle: plan.tagline,
+    price: plan.priceLabel,
+    badge: recommended ? 'Recommended for you' : (plan.badge ?? undefined),
+    bullets: extra > 0 ? [...shown, `+ ${extra} more benefits`] : shown,
+    actionId: `plan:${plan.id}`,
+    ctaLabel: plan.applicationRequired ? `Apply for ${plan.name}` : `Choose ${plan.name}`,
+  };
+}
+
+function membershipCompare(conv: Conversation, deps: Deps): Reply {
+  const { plans, offerings } = deps.content;
+  const recId = conv.role ? recommendPlan(conv.role, conv.goal) : undefined;
+  const rec = plans.find((p) => p.id === recId);
+  const goal = conv.goal ? offerings[conv.goal] : undefined;
+  const why =
+    rec && goal && conv.role === 'founder' && conv.goal !== 'exploring'
+      ? `Since you're interested in ${goal.label.toLowerCase()}, ${rec.name} looks like the best fit. `
+      : '';
+  return {
+    text: `${why}Here are the current Primewise plans. Prices are from the membership page.`,
+    cards: plans.map((p) => planCard(p, p.id === recId && why !== '')),
+    buttons: [action('next:faq', 'Ask a question', 'chip'), action('next:human', 'Talk to the team', 'chip'), menuButton()],
+  };
+}
+
+async function selectPlan(conv: Conversation, id: string | undefined, deps: Deps): Promise<Reply> {
+  const plan = deps.content.plans.find((p) => p.id === id);
+  if (!plan) return render(conv, deps);
+  conv.flow = 'membership';
+  conv.selectedPlan = plan.id;
+  if (plan.applicationRequired) return toState(conv, 'MEMBERSHIP_COLLECT', deps);
+  if (plan.checkoutUrl) conv.leadStatus = furthest(conv.leadStatus, 'checkout_started');
+  return toState(conv, 'MEMBERSHIP_CHECKOUT', deps);
+}
+
+function checkoutReply(conv: Conversation, deps: Deps): Reply {
+  const plan = deps.content.plans.find((p) => p.id === conv.selectedPlan);
+  if (!plan) return membershipCompare(conv, deps);
+  const back: Button[] = [
+    action('next:membership', 'Compare plans', 'chip'),
+    action('next:human', 'Talk to the team', 'chip'),
+    menuButton(),
+  ];
+  if (plan.checkoutUrl) {
+    return {
+      text:
+        `${plan.name} is ${plan.priceLabel}. I'll take you to the secure checkout on the Primewise website. ` +
+        `I never see or store your payment details, and I can't confirm a payment from here.`,
+      buttons: [{ ...link(`Go to ${plan.name} checkout`, plan.checkoutUrl), style: 'primary' }, ...back],
+    };
+  }
+  // Free plan: registration happens on the website.
+  return {
+    text: `${plan.name} is free. Claim your pass on the Primewise website; profiles may be reviewed before sessions to keep them relevant.`,
+    buttons: [{ ...link('Claim free pass', deps.content.links['freePass']), style: 'primary' }, ...back],
+  };
+}
+
+function applicationForm(conv: Conversation, deps: Deps): Reply {
+  const plan = deps.content.plans.find((p) => p.id === conv.selectedPlan);
+  if (!plan) return membershipCompare(conv, deps);
+  return {
+    text:
+      `${plan.name} (${plan.priceLabel}) is by approval after a profile check. ` +
+      'Share a few details and the team will review your application. Approval is not guaranteed, and you are not charged now.',
+    form: buildForm('application'),
+    buttons: [action('next:membership', 'Compare plans', 'chip'), menuButton()],
   };
 }
 

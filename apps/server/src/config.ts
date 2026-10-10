@@ -28,6 +28,8 @@ const schema = z.object({
   /** Optional: POST lead / meeting / ticket events here (Slack workflow, Zapier, Make, n8n, CRM intake). */
   NOTIFY_WEBHOOK_URL: z.string().url().optional(),
   NOTIFY_WEBHOOK_SECRET: z.string().optional(),
+  /** Shared secret set on the WooCommerce webhook. Enables POST /webhooks/woocommerce. */
+  WOO_WEBHOOK_SECRET: z.string().min(16).optional(),
   KNOWLEDGE_DIR: z.string().default(path.resolve(here, '../../../knowledge')),
 });
 
