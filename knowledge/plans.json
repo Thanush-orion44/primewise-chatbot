@@ -1,0 +1,73 @@
+{
+  "_comment": "SOURCE OF TRUTH for plan names/prices shown by the bot. Copied from https://thepfclub.com/membership/ on 2026-10-09. The bot never states a price that is not in this file. Phase 4: replace with a live sync from WooCommerce products.",
+  "plans": [
+    {
+      "id": "explorer",
+      "name": "Explorer",
+      "priceInr": 0,
+      "period": "month",
+      "priceLabel": "Free",
+      "tagline": "For every new founder entering business",
+      "badge": null,
+      "highlights": [
+        "2 complimentary curated founder networking events",
+        "10% discount on 1:1 mentorship and consulting sessions",
+        "Access to the events WhatsApp group",
+        "Monthly contributor shoutouts",
+        "Referral rewards"
+      ],
+      "checkoutUrl": null,
+      "applicationRequired": false,
+      "source": "https://thepfclub.com/membership/",
+      "verifiedOn": "2026-10-09"
+    },
+    {
+      "id": "builder",
+      "name": "Builder",
+      "priceInr": 19999,
+      "period": "year",
+      "priceLabel": "₹19,999 / year",
+      "tagline": "For founders and small SMEs getting started",
+      "badge": "Most popular",
+      "highlights": [
+        "Unlimited founder networking events every month",
+        "One group mentorship session with top mentors every month",
+        "One Chapter Connect session with 20+ founder members every month",
+        "One curated event for your target industry with you as co-host (you get the leads)",
+        "Monthly Pitch Practice session",
+        "Unlimited access to the Founders Vault (documents, pitch decks, templates)",
+        "Spotlight on the Primewise website, newsletter and social media",
+        "Premium WhatsApp group with 600+ founders",
+        "Priority email support"
+      ],
+      "checkoutUrl": "https://thepfclub.com/product/primewise-founders-club-builder-membership/",
+      "applicationRequired": false,
+      "source": "https://thepfclub.com/membership/",
+      "verifiedOn": "2026-10-09"
+    },
+    {
+      "id": "trailblazer",
+      "name": "Trailblazer",
+      "priceInr": 49000,
+      "period": "year",
+      "priceLabel": "₹49,000 / year",
+      "tagline": "Exclusive, for a selected group of founders",
+      "badge": "By approval",
+      "highlights": [
+        "Approval based on a profile check (top 1% of founders)",
+        "Everything in Builder's core: unlimited networking events, monthly mentorship, Chapter Connect, Pitch Practice, Founders Vault",
+        "Featured as an expert mentor on the Primewise Mentorship Panel",
+        "Growth coach / accountability partner",
+        "Quarterly startup audits by experts",
+        "Elite founder masterclasses",
+        "Free access to all paid Primewise events",
+        "Invite-only roundtables with top founders",
+        "Email and call-based priority support"
+      ],
+      "checkoutUrl": "https://thepfclub.com/product/primewise-founders-club-trailblazer-membership/",
+      "applicationRequired": true,
+      "source": "https://thepfclub.com/membership/",
+      "verifiedOn": "2026-10-09"
+    }
+  ]
+}

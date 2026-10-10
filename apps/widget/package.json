@@ -1,0 +1,11 @@
+{
+  "name": "@pf/widget",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "esbuild src/index.ts --bundle --format=iife --target=es2019 --outfile=demo/primewise-chatbot.js --servedir=demo --serve=8080",
+    "build": "esbuild src/index.ts --bundle --minify --format=iife --target=es2019 --outfile=dist/primewise-chatbot.js",
+    "typecheck": "tsc --noEmit"
+  }
+}

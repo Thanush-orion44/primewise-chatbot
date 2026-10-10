@@ -1,0 +1,32 @@
+{
+  "_comment": "SEED DATA copied from the thepfclub.com home page on 2026-10-09. Past events are filtered out automatically at runtime. Phase 5: replace StaticEventProvider with a live provider reading the WordPress events plugin (see docs/HANDOFF.md).",
+  "events": [
+    {
+      "id": "founders-chapter-connect-2026-10-15",
+      "title": "Founders Chapter Connect",
+      "date": "2026-10-15",
+      "category": "Business Networking",
+      "mode": "Online - All India Event",
+      "summary": "Build strong local founder ecosystems.",
+      "url": "https://thepfclub.com/etn/founders-chapter-connect-4/"
+    },
+    {
+      "id": "founders-networking-india-2026-10-17",
+      "title": "Founders Networking Event (India)",
+      "date": "2026-10-17",
+      "category": "Business Networking",
+      "mode": "Online - All India Event",
+      "summary": "Where India's founders meet, collaborate and build together.",
+      "url": "https://thepfclub.com/etn/founders-networking-event-india-5/"
+    },
+    {
+      "id": "founder-pitch-lab-2026-10-22",
+      "title": "Founder Pitch Lab",
+      "date": "2026-10-22",
+      "category": "Business Communication",
+      "mode": "Online - All India Event",
+      "summary": "Turn your 60-second pitch into your biggest competitive advantage.",
+      "url": "https://thepfclub.com/etn/founder-pitch-lab-2/"
+    }
+  ]
+}

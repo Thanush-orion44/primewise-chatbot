@@ -1,0 +1,117 @@
+{
+  "_comment": "Goal -> explanation shown after a visitor picks a goal. Condensed from thepfclub.com (home, FAQ, membership). Primewise team must review wording. 'next' decides which action is recommended first.",
+  "offerings": {
+    "networking": {
+      "roles": ["founder"],
+      "label": "Networking with founders",
+      "title": "Founder networking",
+      "text": "Primewise sessions are built around real conversations rather than business-card swaps: founders introduce their businesses, discuss challenges and opportunities, and meet relevant people to continue talking to afterwards. New founders can try two complimentary curated sessions before deciding on a membership.",
+      "next": "events"
+    },
+    "investors": {
+      "roles": ["founder"],
+      "label": "Investor interactions",
+      "title": "Investor interactions",
+      "text": "Founders can meet and interact with investors through networking and pitch-focused sessions (for example Founder Pitch Lab). These help you start conversations and build relationships. Funding is not guaranteed, and Primewise is a networking community, not an investment platform.",
+      "next": "events"
+    },
+    "partnerships": {
+      "roles": ["founder"],
+      "label": "Business partnerships",
+      "title": "Business partnerships",
+      "text": "Networking sessions and Chapter Connect put you in front of founders, CXOs and industry leaders so you can exchange business needs and explore collaborations. Primewise facilitates the introductions; outcomes depend on the people involved.",
+      "next": "events"
+    },
+    "mentorship": {
+      "roles": ["founder"],
+      "label": "Mentorship",
+      "title": "Group mentorship",
+      "text": "Primewise runs group mentorship sessions with experienced entrepreneurs, mentors and industry professionals on practical topics such as growth, positioning, sales and operations. Builder and Trailblazer members get a group mentorship session every month.",
+      "next": "membership"
+    },
+    "pitch": {
+      "roles": ["founder"],
+      "label": "Pitch practice",
+      "title": "Pitch Practice",
+      "text": "Pitch Practice is a founder-focused session to refine how you present your business and your value proposition, useful before conversations with partners, customers or investors. Builder and Trailblazer members get a monthly session, and Founder Pitch Lab is a related upcoming event.",
+      "next": "events"
+    },
+    "growth": {
+      "roles": ["founder"],
+      "label": "Business growth",
+      "title": "Business growth",
+      "text": "Members learn from founders who have already solved similar problems through mentorship circles, Chapter Connect and networking. Builder members also get one curated event for their target industry where they co-host and keep the leads.",
+      "next": "membership"
+    },
+    "exploring": {
+      "roles": ["founder"],
+      "label": "Just exploring membership",
+      "title": "Getting started",
+      "text": "The easiest start is free Explorer access: two complimentary curated networking events, the events WhatsApp group and 10% off 1:1 mentorship and consulting. Profiles may be reviewed before participation so that sessions stay relevant.",
+      "next": "membership"
+    },
+    "inv_founders": {
+      "roles": ["investor"],
+      "label": "Meeting founders",
+      "title": "Meeting founders",
+      "text": "Primewise sessions bring investors together with founders across stages and sectors. Primewise facilitates the conversations and introductions; investment decisions and agreements stay between the parties involved.",
+      "next": "meeting"
+    },
+    "inv_sectors": {
+      "roles": ["investor"],
+      "label": "Stages or sectors of interest",
+      "title": "Stages and sectors",
+      "text": "Tell the team which startup stages and sectors you care about and they can point you to the most relevant sessions and founders.",
+      "next": "meeting"
+    },
+    "inv_events": {
+      "roles": ["investor"],
+      "label": "Networking and events",
+      "title": "Networking events",
+      "text": "Investors can join founder networking and pitch-focused sessions. The upcoming list shows what is open right now.",
+      "next": "events"
+    },
+    "inv_community": {
+      "roles": ["investor"],
+      "label": "Community membership",
+      "title": "Community membership",
+      "text": "The published membership plans are designed around founders. If you are an investor looking for ongoing involvement, the quickest route is a short conversation with the team.",
+      "next": "meeting"
+    },
+    "m_account": {
+      "roles": ["member"],
+      "label": "Login or account help",
+      "title": "Account help",
+      "text": "I can't access accounts or payments from chat, so I'll connect you with the team.",
+      "next": "human"
+    },
+    "m_events": {
+      "roles": ["member"],
+      "label": "Upcoming events",
+      "title": "Upcoming events",
+      "text": "Here is what is coming up.",
+      "next": "events"
+    },
+    "m_mentorship": {
+      "roles": ["member"],
+      "label": "Mentorship or pitch practice",
+      "title": "Mentorship and pitch practice",
+      "text": "Builder and Trailblazer members get a monthly group mentorship session and a monthly Pitch Practice session. Check the upcoming events for the next dates.",
+      "next": "events"
+    },
+    "m_other": {
+      "roles": ["member"],
+      "label": "Something else",
+      "title": "Something else",
+      "text": "Ask me anything about Primewise, or I can connect you with the team.",
+      "next": "faq"
+    },
+    "explorer_overview": {
+      "roles": [],
+      "label": "Overview",
+      "title": "About Primewise",
+      "text": "Primewise Founders Club is a curated founder networking community for entrepreneurs and business leaders: networking events, group mentorship, pitch practice and Chapter Connect, mostly online across India and international markets, with selected in-person experiences.",
+      "next": "events"
+    }
+  }
+}

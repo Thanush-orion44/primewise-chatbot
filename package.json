@@ -1,0 +1,22 @@
+{
+  "name": "primewise-chatbot",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Chatbot for Primewise Founders Club: workflow engine API, embeddable widget, WordPress plugin",
+  "type": "module",
+  "workspaces": ["apps/*"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "npm run dev -w @pf/server",
+    "dev:widget": "npm run dev -w @pf/widget",
+    "build": "npm run build -w @pf/widget && npm run build -w @pf/server",
+    "test": "npm run test -w @pf/server",
+    "typecheck": "npm run typecheck -w @pf/server && npm run typecheck -w @pf/widget",
+    "build:wp": "npm run build -w @pf/widget && node scripts/copy-widget-to-wp.mjs",
+    "package:wp": "npm run build:wp && bash scripts/package-plugin.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}
