@@ -1,0 +1,295 @@
+import { offeringsForRole, type NextAction } from '../content';
+import type { Button, Conversation, Reply, Role, StateName, UserInput } from '../types';
+import type { Deps } from './deps';
+
+/**
+ * Deterministic conversation engine. Every transition is decided here, never by an LLM.
+ * `step` is the only entry point: (conversation, input) -> (conversation, reply).
+ */
+
+export interface StepResult {
+  conv: Conversation;
+  reply: Reply;
+}
+
+export function newConversation(id: string, now: Date): Conversation {
+  const t = now.toISOString();
+  return { id, state: 'WELCOME', leadStatus: 'new', turnCount: 0, createdAt: t, updatedAt: t };
+}
+
+export async function step(prev: Conversation, input: UserInput, deps: Deps): Promise<StepResult> {
+  const conv: Conversation = {
+    ...prev,
+    turnCount: prev.turnCount + 1,
+    updatedAt: deps.now().toISOString(),
+  };
+  const reply = await route(conv, input, deps);
+  return { conv, reply };
+}
+
+// ---------------------------------------------------------------------------
+// Routing
+// ---------------------------------------------------------------------------
+
+async function route(conv: Conversation, input: UserInput, deps: Deps): Promise<Reply> {
+  switch (input.type) {
+    case 'start':
+      return toState(conv, 'WELCOME', deps, { reset: true });
+    case 'action':
+      return onAction(conv, input.id, deps);
+    case 'text':
+      return onText(conv, input.text, deps);
+    case 'form':
+      return onUnknown(conv, deps);
+  }
+}
+
+async function onAction(conv: Conversation, id: string, deps: Deps): Promise<Reply> {
+  if (id === 'menu') return toState(conv, 'WELCOME', deps, { reset: true });
+  if (id === 'human') return toState(conv, 'HUMAN_HANDOFF', deps);
+  if (id === 'resume') {
+    const target = conv.resumeState ?? 'SELECT_NEXT_ACTION';
+    conv.resumeState = undefined;
+    return toState(conv, target, deps);
+  }
+  if (id === 'skip') return toState(conv, 'SELECT_NEXT_ACTION', deps);
+
+  const [kind, arg] = splitOnce(id, ':');
+  switch (kind) {
+    case 'role':
+      return isRole(arg) ? setRole(conv, arg, deps) : render(conv, deps);
+    case 'goal':
+      return setGoal(conv, arg, deps);
+    case 'next':
+      return onNext(conv, arg, deps);
+    default:
+      return render(conv, deps);
+  }
+}
+
+async function onText(conv: Conversation, text: string, deps: Deps): Promise<Reply> {
+  const intent = await deps.intent.classify(text);
+  switch (intent) {
+    case 'human':
+      return toState(conv, 'HUMAN_HANDOFF', deps);
+    case 'menu':
+    case 'greeting':
+      return toState(conv, 'WELCOME', deps, { reset: true });
+    case 'role_founder':
+      return setRole(conv, 'founder', deps);
+    case 'role_investor':
+      return setRole(conv, 'investor', deps);
+    case 'role_member':
+      return setRole(conv, 'member', deps);
+    case 'role_explorer':
+      return setRole(conv, 'explorer', deps);
+    case 'membership':
+    case 'events':
+    case 'meeting':
+      return onNext(conv, intent, deps);
+    default:
+      return onUnknown(conv, deps);
+  }
+}
+
+/** Phase 2 replaces this with a grounded FAQ answer. */
+async function onUnknown(conv: Conversation, deps: Deps): Promise<Reply> {
+  const reply = await render(conv, deps);
+  return {
+    ...reply,
+    text: `I didn't quite catch that. ${reply.text ?? ''}`.trim(),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Transitions
+// ---------------------------------------------------------------------------
+
+function toState(
+  conv: Conversation,
+  state: StateName,
+  deps: Deps,
+  opts: { reset?: boolean } = {},
+): Promise<Reply> {
+  if (opts.reset) {
+    conv.role = undefined;
+    conv.goal = undefined;
+    conv.flow = undefined;
+    conv.selectedPlan = null;
+    conv.selectedEventId = null;
+    conv.resumeState = undefined;
+  }
+  conv.state = state;
+  return render(conv, deps);
+}
+
+function setRole(conv: Conversation, role: Role, deps: Deps): Promise<Reply> {
+  conv.role = role;
+  conv.goal = undefined;
+  if (conv.leadStatus === 'new') conv.leadStatus = 'qualifying';
+  if (role === 'explorer') {
+    conv.goal = 'explorer_overview';
+    return toState(conv, 'SELECT_NEXT_ACTION', deps);
+  }
+  return toState(conv, 'IDENTIFY_GOAL', deps);
+}
+
+function setGoal(conv: Conversation, key: string | undefined, deps: Deps): Promise<Reply> {
+  const offering = key ? deps.content.offerings[key] : undefined;
+  const allowed = offering && conv.role && offering.roles.includes(conv.role);
+  if (!offering || !allowed) return render(conv, deps);
+  conv.goal = key;
+  return toState(conv, 'SELECT_NEXT_ACTION', deps);
+}
+
+/** Phases 4 and 5 replace the link-outs below with full flows. */
+async function onNext(conv: Conversation, kind: string | undefined, deps: Deps): Promise<Reply> {
+  const { links } = deps.content;
+  switch (kind as NextAction | undefined) {
+    case 'human':
+      return toState(conv, 'HUMAN_HANDOFF', deps);
+    case 'membership':
+      conv.flow = 'membership';
+      return {
+        text: 'Membership details and current plans are on the Primewise website.',
+        buttons: [link('View membership plans', links['membership']), menuButton()],
+      };
+    case 'events':
+      conv.flow = 'event';
+      return {
+        text: 'Upcoming events are listed on the Primewise website.',
+        buttons: [link('See upcoming events', links['events']), menuButton()],
+      };
+    case 'meeting':
+      return toState(conv, 'HUMAN_HANDOFF', deps);
+    case 'faq':
+      return onUnknown(conv, deps);
+    default:
+      return render(conv, deps);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Rendering: every state can be re-rendered from the saved conversation.
+// ---------------------------------------------------------------------------
+
+export async function render(conv: Conversation, deps: Deps): Promise<Reply> {
+  switch (conv.state) {
+    case 'WELCOME':
+      return welcome();
+    case 'IDENTIFY_GOAL':
+      return identifyGoal(conv, deps);
+    case 'HUMAN_HANDOFF':
+      return humanHandoff(deps);
+    default:
+      return selectNextAction(conv, deps);
+  }
+}
+
+function welcome(): Reply {
+  return {
+    text:
+      "Hi! Welcome to Primewise Founders Club. I'm an automated assistant and can help you explore " +
+      'our community, membership plans, upcoming events, or arrange a conversation with our team.\n\n' +
+      'What brings you here today?',
+    buttons: [
+      action('role:founder', "I'm a founder", 'primary'),
+      action('role:investor', "I'm an investor", 'primary'),
+      action('role:member', "I'm already a member", 'primary'),
+      action('role:explorer', "I'm exploring Primewise", 'primary'),
+      action('next:membership', 'Membership', 'chip'),
+      action('next:events', 'Events', 'chip'),
+      action('next:meeting', 'Book a meeting', 'chip'),
+    ],
+  };
+}
+
+function identifyGoal(conv: Conversation, deps: Deps): Reply {
+  const role = conv.role ?? 'founder';
+  const options = offeringsForRole(deps.content, role);
+  const prompt: Record<Role, string> = {
+    founder: "Great to meet you. What's your main goal right now?",
+    investor: 'Welcome. What are you most interested in?',
+    member: 'Welcome back. What do you need help with?',
+    explorer: 'What would you like to know?',
+  };
+  return {
+    text: prompt[role],
+    buttons: [
+      ...options.map(([key, o]) => action(`goal:${key}`, o.label, 'primary')),
+      action('skip', 'Skip this', 'chip'),
+      menuButton(),
+    ],
+  };
+}
+
+const NEXT_LABEL: Record<Exclude<NextAction, 'faq'>, string> = {
+  membership: 'Explore membership',
+  events: 'See upcoming events',
+  meeting: 'Book a meeting',
+  human: 'Talk to the team',
+};
+
+function defaultNext(role: Role | undefined): NextAction {
+  return role === 'investor' ? 'meeting' : 'events';
+}
+
+function selectNextAction(conv: Conversation, deps: Deps): Reply {
+  const offering = conv.goal ? deps.content.offerings[conv.goal] : undefined;
+  const recommended: NextAction = offering?.next ?? defaultNext(conv.role);
+  const order: NextAction[] = ['membership', 'events', 'meeting'];
+  const ordered = [recommended, ...order.filter((n) => n !== recommended)].filter(
+    (n): n is Exclude<NextAction, 'faq' | 'human'> => n !== 'faq' && n !== 'human',
+  );
+
+  const lead = offering ? `${offering.text}\n\n` : '';
+  return {
+    text: `${lead}What would you like to do next?`,
+    buttons: [
+      ...ordered.map((n, i) => action(`next:${n}`, NEXT_LABEL[n], i === 0 ? 'primary' : 'chip')),
+      action('next:faq', 'Ask a question', 'chip'),
+      action('next:human', NEXT_LABEL.human, 'chip'),
+      menuButton(),
+    ],
+  };
+}
+
+function humanHandoff(deps: Deps): Reply {
+  const { contact } = deps.content;
+  return {
+    text:
+      "Here's how to reach the Primewise team:\n\n" +
+      `Email: ${contact.email}\nPhone: ${contact.phone} (${contact.hours})\nOffices: ${contact.offices}`,
+    buttons: [
+      link('Email the team', `mailto:${contact.email}`),
+      link('Call', `tel:${contact.phone.replace(/[^+\d]/g, '')}`),
+      menuButton(),
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+export const action = (id: string, label: string, style: Button['style'] = 'chip'): Button => ({
+  id,
+  label,
+  style,
+});
+export const link = (label: string, url: string | undefined): Button => ({
+  id: `link:${label}`,
+  label,
+  url: url ?? '#',
+  style: 'chip',
+});
+export const menuButton = (): Button => action('menu', 'Main menu', 'chip');
+
+function splitOnce(s: string, sep: string): [string, string | undefined] {
+  const i = s.indexOf(sep);
+  return i === -1 ? [s, undefined] : [s.slice(0, i), s.slice(i + sep.length)];
+}
+
+function isRole(v: string | undefined): v is Role {
+  return v === 'founder' || v === 'investor' || v === 'member' || v === 'explorer';
+}

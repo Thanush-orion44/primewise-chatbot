@@ -1,4 +1,5 @@
 import type { Content } from '../content';
+import type { Store } from '../store';
 import type { ChatEvent } from '../types';
 import type { IntentClassifier } from './intent';
 
@@ -22,6 +23,7 @@ export interface Deps {
   intent: IntentClassifier;
   faq: FaqService;
   events: EventProvider;
+  store: Store;
   now: () => Date;
 }
 

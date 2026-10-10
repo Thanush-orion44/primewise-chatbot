@@ -74,6 +74,12 @@ export interface Form {
   title: string;
   submitLabel: string;
   fields: FormField[];
+  /** Pre-filled values, used when a submission failed validation. */
+  values?: Record<string, string | boolean>;
+  /** Field name -> message, used when a submission failed validation. */
+  errors?: Record<string, string>;
+  /** Short privacy notice shown above the submit button. */
+  notice?: string;
 }
 
 export interface Reply {
