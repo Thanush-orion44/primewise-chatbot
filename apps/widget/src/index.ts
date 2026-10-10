@@ -59,6 +59,8 @@ function mount(cfg: WidgetConfig): void {
   let started = false;
   let busy = false;
   let lastTurn: HTMLElement | null = null;
+  let lastForm: HTMLElement | null = null;
+  let uid = 0;
 
   const log = h('div', { class: 'log', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
   const input = h('input', {
@@ -166,9 +168,15 @@ function mount(cfg: WidgetConfig): void {
 
   function renderReply(reply: Reply): void {
     const turn = h('div', { class: 'turn' });
+    // A re-sent form (validation errors) replaces the old one, so there is only ever one live copy.
+    if (reply.form && lastForm?.dataset['formId'] === reply.form.id) lastForm.remove();
+    lastForm = null;
     if (reply.text) turn.append(h('div', { class: 'msg bot' }, reply.text));
     for (const c of reply.cards ?? []) turn.append(renderCard(c));
-    if (reply.form) turn.append(renderForm(reply.form));
+    if (reply.form) {
+      lastForm = renderForm(reply.form);
+      turn.append(lastForm);
+    }
     if (reply.buttons?.length) turn.append(h('div', { class: 'btns' }, ...reply.buttons.map(renderButton)));
     log.append(turn);
     lastTurn = turn;
@@ -204,10 +212,11 @@ function mount(cfg: WidgetConfig): void {
   }
 
   function renderForm(f: Form): HTMLElement {
-    const form = h('form', { class: 'f', novalidate: true });
+    const form = h('form', { class: 'f', novalidate: true, 'data-form-id': f.id });
+    const instance = ++uid;
     form.append(h('h4', {}, f.title));
     const fieldEls: Record<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement> = {};
-    for (const field of f.fields) form.append(renderField(field, f, fieldEls));
+    for (const field of f.fields) form.append(renderField(field, f, fieldEls, instance));
     // Honeypot: invisible to people and screen readers, tempting to naive bots.
     const hp = h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off' });
     form.append(h('div', { class: 'hp', 'aria-hidden': 'true' }, h('label', {}, 'Leave this empty', hp)));
@@ -233,8 +242,9 @@ function mount(cfg: WidgetConfig): void {
     field: FormField,
     f: Form,
     registry: Record<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
+    instance: number,
   ): HTMLElement {
-    const id = `pf-${f.id}-${field.name}`;
+    const id = `pf-${f.id}-${instance}-${field.name}`;
     const err = f.errors?.[field.name];
     const pre = f.values?.[field.name];
     const common = { id, name: field.name, 'aria-invalid': err ? 'true' : undefined, 'aria-describedby': err ? `${id}-e` : undefined };

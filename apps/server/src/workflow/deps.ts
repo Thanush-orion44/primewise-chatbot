@@ -1,4 +1,5 @@
 import type { Content } from '../content';
+import type { Notifier } from '../notifier';
 import type { Store } from '../store';
 import type { ChatEvent } from '../types';
 import type { IntentClassifier } from './intent';
@@ -24,7 +25,10 @@ export interface Deps {
   faq: FaqService;
   events: EventProvider;
   store: Store;
+  notifier: Notifier;
   now: () => Date;
+  /** Logs an unexpected failure (never include personal details). */
+  logError?: (e: unknown) => void;
 }
 
 export class NullFaq implements FaqService {

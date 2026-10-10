@@ -20,6 +20,14 @@ const schema = z.object({
   /** Optional. Enables LLM-written answers grounded in retrieved FAQ passages. */
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
+  /** memory | file | supabase. Default: supabase when credentials are set, otherwise file (dev only). */
+  STORE: z.enum(['memory', 'file', 'supabase']).optional(),
+  DATA_FILE: z.string().default('.data/store.json'),
+  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_SERVICE_KEY: z.string().optional(),
+  /** Optional: POST lead / meeting / ticket events here (Slack workflow, Zapier, Make, n8n, CRM intake). */
+  NOTIFY_WEBHOOK_URL: z.string().url().optional(),
+  NOTIFY_WEBHOOK_SECRET: z.string().optional(),
   KNOWLEDGE_DIR: z.string().default(path.resolve(here, '../../../knowledge')),
 });
 

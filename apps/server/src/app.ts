@@ -4,7 +4,9 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Config } from './config';
+import { redactPii } from './workflow/redact';
 import { newConversation, step } from './workflow/engine';
+import type { Reply } from './types';
 import type { Deps } from './workflow/deps';
 import type { UserInput } from './types';
 
@@ -84,7 +86,13 @@ export async function buildApp({ config, deps }: AppOptions): Promise<FastifyIns
       // An unknown/expired session always restarts at the welcome screen.
       const effective: UserInput = fresh ? { type: 'start' } : input;
       const result = await step(conv, effective, deps);
-      await deps.store.saveConversation(result.conv);
+      try {
+        await deps.store.saveConversation(result.conv);
+      } catch (e) {
+        app.log.error(e);
+        return reply.code(503).send({ error: 'unavailable' });
+      }
+      await recordTurn(deps, id, effective, result.reply);
       return {
         conversationId: id,
         state: result.conv.state,
@@ -95,4 +103,23 @@ export async function buildApp({ config, deps }: AppOptions): Promise<FastifyIns
   });
 
   return app;
+}
+
+/** Transcript logging is best-effort and always PII-redacted; it never blocks or fails a reply. */
+async function recordTurn(deps: Deps, conversationId: string, input: UserInput, reply: Reply): Promise<void> {
+  const at = deps.now().toISOString();
+  const userText =
+    input.type === 'text'
+      ? redactPii(input.text)
+      : input.type === 'action'
+        ? `[action] ${input.id}`
+        : input.type === 'form'
+          ? `[form submitted] ${input.formId}`
+          : '[start]';
+  try {
+    await deps.store.appendMessage({ conversationId, role: 'user', text: userText, at });
+    if (reply.text) await deps.store.appendMessage({ conversationId, role: 'bot', text: reply.text, at });
+  } catch (e) {
+    deps.logError?.(e);
+  }
 }

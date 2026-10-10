@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, type Config } from '../src/config';
 import { loadContent } from '../src/content';
+import type { Notifier, NotifyEvent } from '../src/notifier';
 import { MemoryStore } from '../src/store';
 import { NullFaq, type Deps } from '../src/workflow/deps';
 import { StaticEventProvider } from '../src/workflow/events-provider';
@@ -15,9 +16,17 @@ export const KNOWLEDGE_DIR = path.resolve(here, '../../../knowledge');
 /** Fixed "today" so event filtering is deterministic: 2026-10-10 IST. */
 export const NOW = new Date('2026-10-10T06:00:00Z');
 
+export class RecordingNotifier implements Notifier {
+  events: NotifyEvent[] = [];
+  async notify(e: NotifyEvent): Promise<void> {
+    this.events.push(e);
+  }
+}
+
 export function makeDeps(overrides: Partial<Deps> = {}): Deps {
   const content = loadContent(KNOWLEDGE_DIR);
   return {
+    notifier: new RecordingNotifier(),
     content,
     intent: new RuleIntentClassifier(),
     faq: new NullFaq(),

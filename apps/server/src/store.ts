@@ -1,19 +1,117 @@
-import type { Conversation } from './types';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Conversation, LeadStatus } from './types';
+
+// ---------------------------------------------------------------------------
+// Records
+// ---------------------------------------------------------------------------
+
+export interface Lead {
+  id: string;
+  /** Lower-cased. Unique: one lead per email, updated on repeat contact. */
+  email: string;
+  name: string;
+  phone?: string;
+  company?: string;
+  designation?: string;
+  role?: string;
+  goal?: string;
+  /** Which flow produced it: meeting | handoff | membership | event. */
+  source: string;
+  status: LeadStatus;
+  notes?: string;
+  conversationId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export type LeadInput = Omit<Lead, 'id' | 'createdAt' | 'updatedAt'>;
+
+export type ConsentPurpose = 'follow_up' | 'marketing';
+export interface Consent {
+  id: string;
+  conversationId: string;
+  email: string;
+  purpose: ConsentPurpose;
+  /** Version of the wording the visitor saw, so we can prove what they agreed to. */
+  textVersion: string;
+  grantedAt: string;
+}
+
+export interface Ticket {
+  id: string;
+  conversationId: string;
+  email: string;
+  name: string;
+  /** e.g. payment, account, general */
+  reason: string;
+  message: string;
+  status: 'open' | 'closed';
+  createdAt: string;
+}
+
+export interface MeetingRequest {
+  id: string;
+  conversationId: string;
+  email: string;
+  name: string;
+  topic: string;
+  message?: string;
+  status: 'requested' | 'confirmed' | 'cancelled';
+  createdAt: string;
+}
+
+export interface StoredMessage {
+  conversationId: string;
+  role: 'user' | 'bot';
+  text: string;
+  at: string;
+}
 
 /**
- * Persistence boundary. Phase 1 only needs conversation state; later phases add
- * leads, consents, tickets and so on (see store implementations).
+ * Persistence boundary. Implementations: MemoryStore (tests), FileStore (local dev),
+ * SupabaseStore (production). Create-methods generate ids and timestamps.
  */
 export interface Store {
   getConversation(id: string): Promise<Conversation | null>;
   saveConversation(conv: Conversation): Promise<void>;
+  appendMessage(msg: StoredMessage): Promise<void>;
+
+  upsertLead(input: LeadInput): Promise<Lead>;
+  findLeadByEmail(email: string): Promise<Lead | null>;
+  setLeadStatus(email: string, status: LeadStatus): Promise<boolean>;
+  recordConsent(c: Omit<Consent, 'id' | 'grantedAt'>): Promise<Consent>;
+  createTicket(t: Omit<Ticket, 'id' | 'createdAt' | 'status'>): Promise<Ticket>;
+  createMeeting(m: Omit<MeetingRequest, 'id' | 'createdAt' | 'status'>): Promise<MeetingRequest>;
+}
+
+// ---------------------------------------------------------------------------
+// In-memory (and file-backed) implementation
+// ---------------------------------------------------------------------------
+
+interface Snapshot {
+  conversations: Conversation[];
+  messages: StoredMessage[];
+  leads: Lead[];
+  consents: Consent[];
+  tickets: Ticket[];
+  meetings: MeetingRequest[];
 }
 
 const TTL_MS = 6 * 3600_000;
 
-/** In-memory store with a TTL. Fine for local dev and tests; use Supabase in production. */
 export class MemoryStore implements Store {
   protected conversations = new Map<string, Conversation>();
+  protected messages: StoredMessage[] = [];
+  protected leads = new Map<string, Lead>();
+  protected consents: Consent[] = [];
+  protected tickets: Ticket[] = [];
+  protected meetings: MeetingRequest[] = [];
+
+  constructor(protected readonly clock: () => Date = () => new Date()) {}
+
+  /** Hook for subclasses that persist. */
+  protected changed(): void {}
 
   async getConversation(id: string): Promise<Conversation | null> {
     return this.conversations.get(id) ?? null;
@@ -22,13 +120,150 @@ export class MemoryStore implements Store {
   async saveConversation(conv: Conversation): Promise<void> {
     this.conversations.set(conv.id, conv);
     this.prune();
+    this.changed();
+  }
+
+  async appendMessage(msg: StoredMessage): Promise<void> {
+    this.messages.push(msg);
+    if (this.messages.length > 5000) this.messages.splice(0, this.messages.length - 5000);
+    this.changed();
+  }
+
+  async upsertLead(input: LeadInput): Promise<Lead> {
+    const email = input.email.toLowerCase();
+    const now = this.clock().toISOString();
+    const prev = this.leads.get(email);
+    const lead: Lead = prev
+      ? {
+          ...prev,
+          ...stripUndefined(input),
+          email,
+          // A returning lead keeps the furthest status reached.
+          status: furthest(prev.status, input.status),
+          updatedAt: now,
+        }
+      : { ...input, email, id: randomUUID(), createdAt: now, updatedAt: now };
+    this.leads.set(email, lead);
+    this.changed();
+    return lead;
+  }
+
+  async findLeadByEmail(email: string): Promise<Lead | null> {
+    return this.leads.get(email.toLowerCase()) ?? null;
+  }
+
+  async setLeadStatus(email: string, status: LeadStatus): Promise<boolean> {
+    const lead = this.leads.get(email.toLowerCase());
+    if (!lead) return false;
+    this.leads.set(lead.email, { ...lead, status, updatedAt: this.clock().toISOString() });
+    this.changed();
+    return true;
+  }
+
+  async recordConsent(c: Omit<Consent, 'id' | 'grantedAt'>): Promise<Consent> {
+    const row: Consent = { ...c, email: c.email.toLowerCase(), id: randomUUID(), grantedAt: this.clock().toISOString() };
+    this.consents.push(row);
+    this.changed();
+    return row;
+  }
+
+  async createTicket(t: Omit<Ticket, 'id' | 'createdAt' | 'status'>): Promise<Ticket> {
+    const row: Ticket = { ...t, email: t.email.toLowerCase(), id: randomUUID(), status: 'open', createdAt: this.clock().toISOString() };
+    this.tickets.push(row);
+    this.changed();
+    return row;
+  }
+
+  async createMeeting(m: Omit<MeetingRequest, 'id' | 'createdAt' | 'status'>): Promise<MeetingRequest> {
+    const row: MeetingRequest = { ...m, email: m.email.toLowerCase(), id: randomUUID(), status: 'requested', createdAt: this.clock().toISOString() };
+    this.meetings.push(row);
+    this.changed();
+    return row;
+  }
+
+  // Read access used by the admin API and tests.
+  listLeads(): Lead[] {
+    return [...this.leads.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+  listConsents(): Consent[] {
+    return [...this.consents];
+  }
+  listTickets(): Ticket[] {
+    return [...this.tickets].reverse();
+  }
+  listMeetings(): MeetingRequest[] {
+    return [...this.meetings].reverse();
+  }
+  listMessages(conversationId: string): StoredMessage[] {
+    return this.messages.filter((m) => m.conversationId === conversationId);
+  }
+
+  protected snapshot(): Snapshot {
+    return {
+      conversations: [...this.conversations.values()],
+      messages: this.messages,
+      leads: [...this.leads.values()],
+      consents: this.consents,
+      tickets: this.tickets,
+      meetings: this.meetings,
+    };
+  }
+
+  protected restore(s: Partial<Snapshot>): void {
+    this.conversations = new Map((s.conversations ?? []).map((c) => [c.id, c]));
+    this.messages = s.messages ?? [];
+    this.leads = new Map((s.leads ?? []).map((l) => [l.email, l]));
+    this.consents = s.consents ?? [];
+    this.tickets = s.tickets ?? [];
+    this.meetings = s.meetings ?? [];
   }
 
   private prune(): void {
     if (this.conversations.size < 500) return;
-    const cutoff = Date.now() - TTL_MS;
+    const cutoff = this.clock().getTime() - TTL_MS;
     for (const [id, c] of this.conversations) {
       if (Date.parse(c.updatedAt) < cutoff) this.conversations.delete(id);
     }
   }
+}
+
+/** JSON-file persistence for local development. Not for production: single process, whole-file rewrites. */
+export class FileStore extends MemoryStore {
+  private timer: NodeJS.Timeout | null = null;
+
+  constructor(
+    private readonly file: string,
+    clock?: () => Date,
+  ) {
+    super(clock);
+    try {
+      this.restore(JSON.parse(readFileSync(file, 'utf8')) as Partial<Snapshot>);
+    } catch {
+      /* first run */
+    }
+  }
+
+  protected override changed(): void {
+    if (this.timer) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.flush();
+    }, 200);
+    this.timer.unref();
+  }
+
+  flush(): void {
+    mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.tmp`;
+    writeFileSync(tmp, JSON.stringify(this.snapshot()), { mode: 0o600 });
+    renameSync(tmp, this.file);
+  }
+}
+
+const ORDER: LeadStatus[] = ['new', 'qualifying', 'captured', 'checkout_started', 'converted'];
+export const furthest = (a: LeadStatus, b: LeadStatus): LeadStatus =>
+  ORDER.indexOf(a) >= ORDER.indexOf(b) ? a : b;
+
+function stripUndefined<T extends object>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 }

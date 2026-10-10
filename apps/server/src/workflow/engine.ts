@@ -1,6 +1,14 @@
 import { offeringsForRole, type NextAction } from '../content';
 import type { Button, Conversation, Reply, Role, StateName, UserInput } from '../types';
 import type { Deps, FaqAnswer } from './deps';
+import {
+  buildForm,
+  CONSENT_TEXT_VERSION,
+  echoValues,
+  validateForm,
+  type ContactData,
+  type FormKind,
+} from './forms';
 
 /**
  * Deterministic conversation engine. Every transition is decided here, never by an LLM.
@@ -40,7 +48,7 @@ async function route(conv: Conversation, input: UserInput, deps: Deps): Promise<
     case 'text':
       return onText(conv, input.text, deps);
     case 'form':
-      return render(conv, deps);
+      return onForm(conv, input.formId, input.values, deps);
   }
 }
 
@@ -208,12 +216,18 @@ function setGoal(conv: Conversation, key: string | undefined, deps: Deps): Promi
   return toState(conv, 'SELECT_NEXT_ACTION', deps);
 }
 
-/** Phases 4 and 5 replace the link-outs below with full flows. */
+/** Phases 4 and 5 replace the membership and events link-outs below with full flows. */
 async function onNext(conv: Conversation, kind: string | undefined, deps: Deps): Promise<Reply> {
   const { links } = deps.content;
-  switch (kind as NextAction | undefined) {
+  switch (kind) {
     case 'human':
       return toState(conv, 'HUMAN_HANDOFF', deps);
+    case 'message':
+      conv.flow = 'handoff';
+      return toState(conv, 'HANDOFF_COLLECT', deps);
+    case 'meeting':
+      conv.flow = 'meeting';
+      return toState(conv, 'MEETING_COLLECT', deps);
     case 'membership':
       conv.flow = 'membership';
       return {
@@ -226,13 +240,134 @@ async function onNext(conv: Conversation, kind: string | undefined, deps: Deps):
         text: 'Upcoming events are listed on the Primewise website.',
         buttons: [link('See upcoming events', links['events']), menuButton()],
       };
-    case 'meeting':
-      return toState(conv, 'HUMAN_HANDOFF', deps);
     case 'faq':
       return toState(conv, 'FAQ', deps);
     default:
       return render(conv, deps);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Forms: validate, persist with consent, notify the team, and only then confirm.
+// ---------------------------------------------------------------------------
+
+interface CollectSpec {
+  kind: FormKind;
+  flow: NonNullable<Conversation['flow']>;
+  confirm: StateName;
+}
+
+const COLLECT: Partial<Record<StateName, CollectSpec>> = {
+  MEETING_COLLECT: { kind: 'meeting', flow: 'meeting', confirm: 'MEETING_CONFIRM' },
+  HANDOFF_COLLECT: { kind: 'handoff', flow: 'handoff', confirm: 'HANDOFF_CONFIRM' },
+};
+
+const shortRef = (id: string): string => `PW-${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+
+async function onForm(
+  conv: Conversation,
+  formId: string,
+  values: Record<string, string | boolean>,
+  deps: Deps,
+): Promise<Reply> {
+  const spec = COLLECT[conv.state];
+  if (!spec || formId !== spec.kind) return render(conv, deps);
+
+  // Honeypot: real visitors never see this field. Pretend it worked, store nothing.
+  const trap = values['website'];
+  if (typeof trap === 'string' && trap.trim() !== '') {
+    conv.state = spec.confirm;
+    return confirmReply(spec, { name: 'there', email: 'your email' } as ContactData, shortRef(conv.id), deps);
+  }
+
+  const v = validateForm(spec.kind, values);
+  if (!v.ok) {
+    return {
+      text: 'Please check the highlighted fields.',
+      form: buildForm(spec.kind, { values: echoValues(values), errors: v.errors }),
+      buttons: [menuButton()],
+    };
+  }
+
+  let reference: string;
+  try {
+    reference = await persistSubmission(conv, spec, v.data, deps);
+  } catch (e) {
+    deps.logError?.(e);
+    return {
+      text: `Sorry, I couldn't save that just now. Please try again, or email ${deps.content.contact.email}.`,
+      form: buildForm(spec.kind, { values: echoValues(values) }),
+      buttons: [menuButton()],
+    };
+  }
+  conv.state = spec.confirm;
+  return confirmReply(spec, v.data, reference, deps);
+}
+
+async function persistSubmission(
+  conv: Conversation,
+  spec: CollectSpec,
+  d: ContactData,
+  deps: Deps,
+): Promise<string> {
+  const { store } = deps;
+  const lead = await store.upsertLead({
+    email: d.email,
+    name: d.name,
+    phone: d.phone,
+    company: d.company,
+    designation: d.designation,
+    role: conv.role,
+    goal: conv.goal,
+    source: spec.flow,
+    status: 'captured',
+    notes: d.message,
+    conversationId: conv.id,
+  });
+  conv.leadId = lead.id;
+  conv.leadStatus = 'captured';
+
+  await store.recordConsent({ conversationId: conv.id, email: d.email, purpose: 'follow_up', textVersion: CONSENT_TEXT_VERSION });
+  if (d.consentMarketing) {
+    await store.recordConsent({ conversationId: conv.id, email: d.email, purpose: 'marketing', textVersion: CONSENT_TEXT_VERSION });
+  }
+
+  let reference: string;
+  if (spec.kind === 'meeting') {
+    const m = await store.createMeeting({ conversationId: conv.id, email: d.email, name: d.name, topic: d.topic ?? 'other', message: d.message });
+    reference = shortRef(m.id);
+    await safeNotify(deps, { type: 'meeting_request', reference, name: d.name, email: d.email, topic: d.topic ?? 'other', message: d.message });
+  } else {
+    const t = await store.createTicket({ conversationId: conv.id, email: d.email, name: d.name, reason: d.reason ?? 'general', message: d.message ?? '' });
+    reference = shortRef(t.id);
+    await safeNotify(deps, { type: 'support_ticket', reference, name: d.name, email: d.email, reason: d.reason ?? 'general', message: d.message ?? '' });
+  }
+  return reference;
+}
+
+/** The record is already saved; a notification failure must not turn into a failed submission. */
+async function safeNotify(deps: Deps, event: Parameters<Deps['notifier']['notify']>[0]): Promise<void> {
+  try {
+    await deps.notifier.notify(event);
+  } catch (e) {
+    deps.logError?.(e);
+  }
+}
+
+function confirmReply(spec: CollectSpec, d: ContactData, reference: string, deps: Deps): Reply {
+  const first = d.name.split(/\s+/)[0] ?? 'there';
+  const { contact, links } = deps.content;
+  const what =
+    spec.kind === 'meeting'
+      ? "I've passed your request to the Primewise team. This is a request, not a confirmed slot: they'll contact you to arrange a time."
+      : "I've passed your message to the Primewise team.";
+  const buttons: Button[] = [];
+  if (spec.kind === 'meeting' && links['booking']) buttons.push(link('Pick a time yourself', links['booking']));
+  buttons.push(menuButton());
+  return {
+    text: `Thanks, ${first}. ${what}\n\nReference: ${reference}\nThey'll reply to ${d.email}. Team hours: ${contact.hours}.`,
+    buttons,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -249,6 +384,14 @@ export async function render(conv: Conversation, deps: Deps): Promise<Reply> {
       return humanHandoff(deps);
     case 'FAQ':
       return faqPrompt(deps);
+    case 'MEETING_COLLECT':
+      return meetingCollect(deps);
+    case 'HANDOFF_COLLECT':
+      return {
+        text: 'Leave your details and the team will get back to you.',
+        form: buildForm('handoff'),
+        buttons: [menuButton()],
+      };
     default:
       return selectNextAction(conv, deps);
   }
@@ -322,6 +465,20 @@ function selectNextAction(conv: Conversation, deps: Deps): Reply {
   };
 }
 
+function meetingCollect(deps: Deps): Reply {
+  const { links } = deps.content;
+  const buttons: Button[] = [];
+  if (links['booking']) buttons.push(link('Pick a time yourself', links['booking']));
+  buttons.push(menuButton());
+  return {
+    text:
+      "I'll pass your request to the team and they'll get in touch to arrange a time. " +
+      "I can't see their calendar from here, so this is a request rather than a confirmed booking.",
+    form: buildForm('meeting'),
+    buttons,
+  };
+}
+
 function humanHandoff(deps: Deps): Reply {
   const { contact } = deps.content;
   return {
@@ -329,6 +486,7 @@ function humanHandoff(deps: Deps): Reply {
       "Here's how to reach the Primewise team:\n\n" +
       `Email: ${contact.email}\nPhone: ${contact.phone} (${contact.hours})\nOffices: ${contact.offices}`,
     buttons: [
+      action('next:message', 'Leave a message', 'primary'),
       link('Email the team', `mailto:${contact.email}`),
       link('Call', `tel:${contact.phone.replace(/[^+\d]/g, '')}`),
       menuButton(),

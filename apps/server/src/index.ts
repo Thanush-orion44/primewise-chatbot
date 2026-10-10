@@ -1,7 +1,9 @@
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { loadContent } from './content';
-import { MemoryStore } from './store';
+import { CompositeNotifier, LogNotifier, WebhookNotifier } from './notifier';
+import { FileStore, MemoryStore, type Store } from './store';
+import { SupabaseStore } from './supabase-store';
 import { StaticEventProvider } from './workflow/events-provider';
 import type { Deps } from './workflow/deps';
 import { AnthropicClient, buildFaqIndex, KeywordFaq, LlmFaq } from './workflow/faq';
@@ -19,13 +21,35 @@ const faq = config.ANTHROPIC_API_KEY
     )
   : retrieval;
 
+const storeKind = config.STORE ?? (config.SUPABASE_URL && config.SUPABASE_SERVICE_KEY ? 'supabase' : 'file');
+if (storeKind === 'supabase' && !(config.SUPABASE_URL && config.SUPABASE_SERVICE_KEY)) {
+  throw new Error('STORE=supabase needs SUPABASE_URL and SUPABASE_SERVICE_KEY');
+}
+if (config.NODE_ENV === 'production' && storeKind !== 'supabase') {
+  console.warn(`WARNING: production is using the "${storeKind}" store. Leads will not survive redeploys; configure Supabase.`);
+}
+const store: Store =
+  storeKind === 'supabase'
+    ? new SupabaseStore(config.SUPABASE_URL!, config.SUPABASE_SERVICE_KEY!)
+    : storeKind === 'file'
+      ? new FileStore(config.DATA_FILE)
+      : new MemoryStore();
+
+const logError = (e: unknown) => console.error('[error]', e instanceof Error ? e.message : 'unknown error');
+const notifier = new CompositeNotifier(
+  [new LogNotifier(), ...(config.NOTIFY_WEBHOOK_URL ? [new WebhookNotifier(config.NOTIFY_WEBHOOK_URL, config.NOTIFY_WEBHOOK_SECRET)] : [])],
+  logError,
+);
+
 const deps: Deps = {
   content,
   intent: new RuleIntentClassifier(),
   faq,
   events: new StaticEventProvider(content.events),
-  store: new MemoryStore(),
+  store,
+  notifier,
   now: () => new Date(),
+  logError,
 };
 
 const app = await buildApp({ config, deps });
