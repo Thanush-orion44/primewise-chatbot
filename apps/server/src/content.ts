@@ -36,6 +36,15 @@ const eventSchema = z.object({
   url: z.string().url(),
 });
 
+const faqEntrySchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  answer: z.string(),
+  keywords: z.array(z.string()).default([]),
+  source: z.string().url(),
+  suggested: z.boolean().optional(),
+});
+
 const contactSchema = z.object({
   email: z.string().email(),
   phone: z.string(),
@@ -43,6 +52,7 @@ const contactSchema = z.object({
   offices: z.string(),
 });
 
+export type FaqEntry = z.infer<typeof faqEntrySchema>;
 export type Plan = z.infer<typeof planSchema>;
 export type Offering = z.infer<typeof offeringSchema>;
 export type NextAction = Offering['next'];
@@ -53,6 +63,7 @@ export interface Content {
   contact: z.infer<typeof contactSchema>;
   links: Record<string, string>;
   events: ChatEvent[];
+  faq: FaqEntry[];
 }
 
 function readJson(dir: string, file: string): unknown {
@@ -74,7 +85,8 @@ export function loadContent(dir: string): Content {
     ),
   );
   const events = z.object({ events: z.array(eventSchema) }).parse(readJson(dir, 'events.json')).events;
-  return { plans, offerings, contact, links, events };
+  const faq = z.object({ faq: z.array(faqEntrySchema) }).parse(readJson(dir, 'faq.json')).faq;
+  return { plans, offerings, contact, links, events, faq };
 }
 
 export function offeringsForRole(content: Content, role: Role): [string, Offering][] {

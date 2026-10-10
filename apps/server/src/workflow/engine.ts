@@ -1,6 +1,6 @@
 import { offeringsForRole, type NextAction } from '../content';
 import type { Button, Conversation, Reply, Role, StateName, UserInput } from '../types';
-import type { Deps } from './deps';
+import type { Deps, FaqAnswer } from './deps';
 
 /**
  * Deterministic conversation engine. Every transition is decided here, never by an LLM.
@@ -40,7 +40,7 @@ async function route(conv: Conversation, input: UserInput, deps: Deps): Promise<
     case 'text':
       return onText(conv, input.text, deps);
     case 'form':
-      return onUnknown(conv, deps);
+      return render(conv, deps);
   }
 }
 
@@ -62,6 +62,12 @@ async function onAction(conv: Conversation, id: string, deps: Deps): Promise<Rep
       return setGoal(conv, arg, deps);
     case 'next':
       return onNext(conv, arg, deps);
+    case 'ask': {
+      const entry = deps.content.faq.find((f) => f.id === arg);
+      return entry
+        ? faqReply(conv, { answer: entry.answer, sourceUrl: entry.source })
+        : render(conv, deps);
+    }
     default:
       return render(conv, deps);
   }
@@ -85,19 +91,79 @@ async function onText(conv: Conversation, text: string, deps: Deps): Promise<Rep
       return setRole(conv, 'explorer', deps);
     case 'membership':
     case 'events':
-    case 'meeting':
+    case 'meeting': {
+      // "How often are events held?" is a question, not a request to open the events list.
+      if (looksLikeQuestion(text)) {
+        const answer = await deps.faq.answer(text);
+        if (answer) return faqReply(conv, answer);
+      }
       return onNext(conv, intent, deps);
+    }
     default:
-      return onUnknown(conv, deps);
+      return answerFaq(conv, text, deps);
   }
 }
 
-/** Phase 2 replaces this with a grounded FAQ answer. */
-async function onUnknown(conv: Conversation, deps: Deps): Promise<Reply> {
-  const reply = await render(conv, deps);
+// ---------------------------------------------------------------------------
+// FAQ detours: answer from verified knowledge, then offer to resume where the visitor was.
+// ---------------------------------------------------------------------------
+
+const RESUMABLE: ReadonlySet<StateName> = new Set([
+  'IDENTIFY_GOAL',
+  'SELECT_NEXT_ACTION',
+  'MEMBERSHIP_COMPARE',
+  'MEMBERSHIP_COLLECT',
+  'EVENT_LIST',
+  'EVENT_COLLECT',
+  'MEETING_COLLECT',
+  'HANDOFF_COLLECT',
+]);
+
+const QUESTION_START = /^(what|how|why|when|where|who|which|can|could|do|does|is|are|will|would|should|tell me|explain)\b/i;
+export const looksLikeQuestion = (t: string): boolean => t.includes('?') || QUESTION_START.test(t.trim());
+
+async function answerFaq(conv: Conversation, text: string, deps: Deps): Promise<Reply> {
+  const answer = await deps.faq.answer(text);
+  if (answer) return faqReply(conv, answer);
+  enterFaq(conv);
+  const { contact } = deps.content;
   return {
-    ...reply,
-    text: `I didn't quite catch that. ${reply.text ?? ''}`.trim(),
+    text:
+      "I don't have verified information on that, and I'd rather not guess. " +
+      `The Primewise team can answer directly at ${contact.email}.`,
+    buttons: faqExitButtons(conv, { human: true }),
+  };
+}
+
+function enterFaq(conv: Conversation): void {
+  if (RESUMABLE.has(conv.state)) conv.resumeState = conv.state;
+  conv.state = 'FAQ';
+}
+
+function faqReply(conv: Conversation, answer: FaqAnswer): Reply {
+  enterFaq(conv);
+  const buttons: Button[] = [];
+  if (answer.sourceUrl) buttons.push(link('Read more', answer.sourceUrl));
+  buttons.push(...faqExitButtons(conv, { human: false }));
+  return { text: answer.answer, buttons };
+}
+
+function faqExitButtons(conv: Conversation, opts: { human: boolean }): Button[] {
+  const out: Button[] = [];
+  if (conv.resumeState) out.push(action('resume', 'Continue where I left off', 'primary'));
+  out.push(action('next:human', 'Talk to the team', opts.human ? 'primary' : 'chip'));
+  out.push(menuButton());
+  return out;
+}
+
+function faqPrompt(deps: Deps): Reply {
+  const suggested = deps.content.faq.filter((f) => f.suggested).slice(0, 6);
+  return {
+    text: 'Ask me anything about Primewise: membership, events, mentorship and more. Type your question, or pick one:',
+    buttons: [
+      ...suggested.map((f) => action(`ask:${f.id}`, f.question, 'chip')),
+      menuButton(),
+    ],
   };
 }
 
@@ -163,7 +229,7 @@ async function onNext(conv: Conversation, kind: string | undefined, deps: Deps):
     case 'meeting':
       return toState(conv, 'HUMAN_HANDOFF', deps);
     case 'faq':
-      return onUnknown(conv, deps);
+      return toState(conv, 'FAQ', deps);
     default:
       return render(conv, deps);
   }
@@ -181,6 +247,8 @@ export async function render(conv: Conversation, deps: Deps): Promise<Reply> {
       return identifyGoal(conv, deps);
     case 'HUMAN_HANDOFF':
       return humanHandoff(deps);
+    case 'FAQ':
+      return faqPrompt(deps);
     default:
       return selectNextAction(conv, deps);
   }

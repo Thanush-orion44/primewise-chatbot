@@ -1,0 +1,373 @@
+{
+  "_comment": "Verified FAQ for the chatbot. Paraphrased from https://thepfclub.com/faq/, /membership/, /mentorship/ and /contact/ on 2026-10-09. Prices are NOT stored here: they are generated from plans.json so they cannot drift. Primewise team must review. 'suggested' entries appear as quick-question chips.",
+  "faq": [
+    {
+      "id": "what-is-pfc",
+      "question": "What is Primewise Founders Club?",
+      "answer": "Primewise Founders Club is a curated founder networking community. Its aims are building relationships, finding strategic collaborations, learning from experienced mentors and accessing business opportunities.",
+      "keywords": [
+        "about",
+        "pfc",
+        "pf club",
+        "community",
+        "who are you"
+      ],
+      "source": "https://thepfclub.com/faq/",
+      "suggested": true
+    },
+    {
+      "id": "who-can-join",
+      "question": "Who can join Primewise?",
+      "answer": "It is built mainly for founders, entrepreneurs, business owners, startup leaders and growth-focused professionals. Depending on the session, mentors, investors, operators, consultants and other professionals may also take part.",
+      "keywords": [
+        "eligible",
+        "eligibility",
+        "join",
+        "audience",
+        "members"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "different",
+      "question": "How is Primewise different from a regular networking group?",
+      "answer": "Primewise focuses on curated, purposeful networking rather than filling one room with as many people as possible. Sessions aim for relevant introductions, meaningful conversations, knowledge sharing and long-term relationships.",
+      "keywords": [
+        "different",
+        "unlike",
+        "traditional",
+        "bni",
+        "networking group"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "investment-platform",
+      "question": "Is Primewise an investment platform?",
+      "answer": "No. Primewise is a networking and business community, not a fund, brokerage or investment intermediary. It can facilitate conversations between founders and investors, but investment decisions, funding outcomes and commercial agreements are between the parties involved.",
+      "keywords": [
+        "investment",
+        "fund",
+        "funding",
+        "brokerage",
+        "raise money"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "curated",
+      "question": "How does Primewise keep the network relevant?",
+      "answer": "Primewise uses a curated participation model and collects professional information during registration and membership, so sessions stay relevant to the people attending.",
+      "keywords": [
+        "curated",
+        "screening",
+        "relevant",
+        "vetting",
+        "approval"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "early-stage",
+      "question": "Are sessions suitable for early-stage founders?",
+      "answer": "Yes. The community supports founders at every stage, from early builders looking for clarity to experienced leaders scaling their ventures.",
+      "keywords": [
+        "early stage",
+        "beginner",
+        "new founder",
+        "idea stage",
+        "first time"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "who-attends",
+      "question": "What kind of founders will I meet?",
+      "answer": "Attendees include founders, entrepreneurs, startup leaders, SMEs, investors, operators, consultants, mentors, creators and other professionals across industries and growth stages. The mix varies by event.",
+      "keywords": [
+        "who attends",
+        "attendees",
+        "people",
+        "audience"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "what-happens",
+      "question": "What happens at a networking event?",
+      "answer": "Sessions are built around meaningful conversation rather than card exchange. Founders introduce their businesses, discuss challenges and opportunities, meet relevant people, exchange ideas and explore collaborations, and you leave with people to keep talking to.",
+      "keywords": [
+        "networking event",
+        "session",
+        "format",
+        "what to expect",
+        "agenda"
+      ],
+      "source": "https://thepfclub.com/faq/",
+      "suggested": true
+    },
+    {
+      "id": "online-offline",
+      "question": "Are events online or offline?",
+      "answer": "Primewise runs virtual networking across locations, plus Chapter Connect and selected in-person experiences where available. Check the upcoming events list for the format of each session.",
+      "keywords": [
+        "online",
+        "offline",
+        "virtual",
+        "in person",
+        "in-person",
+        "zoom"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "frequency",
+      "question": "How often are events held?",
+      "answer": "Members get regular experiences through the year, including twice-monthly networking events, Chapter Connect sessions, mentorship circles and specialised founder sessions.",
+      "keywords": [
+        "often",
+        "frequency",
+        "how many events",
+        "schedule",
+        "monthly"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "how-attend",
+      "question": "How can I attend an event?",
+      "answer": "New participants register for eligible complimentary networking experiences through the registration process. Profile and professional information may be reviewed beforehand to keep sessions relevant.",
+      "keywords": [
+        "attend",
+        "register",
+        "registration",
+        "sign up",
+        "signup",
+        "reserve"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "free",
+      "question": "Are there free opportunities?",
+      "answer": "Yes. New participants can access two complimentary curated networking experiences through the Explorer access pathway, to try the community before deciding on a membership.",
+      "keywords": [
+        "free",
+        "complimentary",
+        "free pass",
+        "no cost",
+        "trial",
+        "try"
+      ],
+      "source": "https://thepfclub.com/membership/",
+      "suggested": true
+    },
+    {
+      "id": "outside-city",
+      "question": "Can I meet founders outside my city?",
+      "answer": "Yes. The virtual model connects founders across geographies, including India and international markets.",
+      "keywords": [
+        "city",
+        "location",
+        "abroad",
+        "international",
+        "geography",
+        "other cities"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "locations",
+      "question": "Where is Primewise based?",
+      "answer": "Primewise has offices in Gurgaon and Bangalore, India, and runs events for India and international audiences.",
+      "keywords": [
+        "office",
+        "address",
+        "where",
+        "gurgaon",
+        "bangalore",
+        "bengaluru",
+        "located",
+        "headquarter"
+      ],
+      "source": "https://thepfclub.com/contact/"
+    },
+    {
+      "id": "plans-overview",
+      "question": "What membership plans does Primewise offer?",
+      "answer": "There are three access levels: Explorer, Builder and Trailblazer. Benefits can include networking, mentorship, Chapter Connect, pitch practice, founder resources, community access and visibility opportunities, depending on the plan.",
+      "keywords": [
+        "plans",
+        "tiers",
+        "levels",
+        "membership options",
+        "types of membership"
+      ],
+      "source": "https://thepfclub.com/membership/"
+    },
+    {
+      "id": "builder",
+      "question": "What is included in the Builder plan?",
+      "answer": "Builder is designed for founders and small businesses who want consistent access: unlimited founder networking events, monthly group mentorship, Chapter Connect, pitch practice, Founders Vault access, the Premium WhatsApp community, founder spotlights and priority email support.",
+      "keywords": [
+        "builder",
+        "included",
+        "benefits",
+        "what do i get"
+      ],
+      "source": "https://thepfclub.com/membership/"
+    },
+    {
+      "id": "trailblazer",
+      "question": "What is the Trailblazer plan?",
+      "answer": "Trailblazer is a selective level for founders who want deeper involvement. It includes the core networking and growth experiences plus enhanced visibility, expert and mentor opportunities, masterclasses, startup audits, invite-only roundtables and priority access. Entry is by profile approval.",
+      "keywords": [
+        "trailblazer",
+        "selective",
+        "elite",
+        "approval",
+        "top"
+      ],
+      "source": "https://thepfclub.com/membership/"
+    },
+    {
+      "id": "change-plan",
+      "question": "Can I change my membership level later?",
+      "answer": "Changes depend on the plan and the terms in effect at the time. The Primewise team can explain your options.",
+      "keywords": [
+        "upgrade",
+        "downgrade",
+        "switch",
+        "change plan",
+        "change membership"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "choose-plan",
+      "question": "How do I choose the right membership?",
+      "answer": "Think about what you want from the community. Founders exploring the ecosystem can start with free Explorer access. If you want regular networking, mentorship, pitch practice and resources, look at Builder or Trailblazer. The team can also advise on the best fit.",
+      "keywords": [
+        "choose",
+        "which plan",
+        "right plan",
+        "recommend",
+        "best plan",
+        "suitable"
+      ],
+      "source": "https://thepfclub.com/faq/",
+      "suggested": true
+    },
+    {
+      "id": "mentorship",
+      "question": "Does Primewise offer mentorship?",
+      "answer": "Yes. Group mentorship sessions feature experienced entrepreneurs, mentors and industry professionals, on topics such as business challenges, growth, positioning, sales and operations.",
+      "keywords": [
+        "mentor",
+        "mentorship",
+        "mentoring",
+        "coaching",
+        "guidance"
+      ],
+      "source": "https://thepfclub.com/mentorship/",
+      "suggested": true
+    },
+    {
+      "id": "pitch-practice",
+      "question": "What is Pitch Practice?",
+      "answer": "Pitch Practice is a founder-focused session for refining how you present your business, communicate your value proposition and explain your opportunity. It helps with networking, partnerships, customers and investor conversations.",
+      "keywords": [
+        "pitch",
+        "pitching",
+        "pitch practice",
+        "pitch lab",
+        "presentation"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "chapter-connect",
+      "question": "What is Chapter Connect?",
+      "answer": "Chapter Connect is a focused interaction for a smaller group of members, aimed at deeper conversations, introductions, knowledge sharing and potential collaborations.",
+      "keywords": [
+        "chapter",
+        "chapter connect",
+        "small group",
+        "meetup"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "partnerships",
+      "question": "Can Primewise help me find business partnerships?",
+      "answer": "Primewise creates opportunities to meet relevant people, exchange business needs and explore partnerships. It can facilitate introductions, but collaborations and outcomes depend on the participants.",
+      "keywords": [
+        "partner",
+        "partnership",
+        "collaborate",
+        "collaboration",
+        "referrals",
+        "strategic"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "investors",
+      "question": "Does Primewise help founders connect with investors?",
+      "answer": "Primewise offers chances to meet investors through networking and pitch-focused experiences. These aim to start conversations and relationships; funding is not guaranteed.",
+      "keywords": [
+        "investor",
+        "vc",
+        "venture",
+        "angel",
+        "fundraise",
+        "funding",
+        "connect"
+      ],
+      "source": "https://thepfclub.com/faq/"
+    },
+    {
+      "id": "resources",
+      "question": "What resources come with membership?",
+      "answer": "Depending on the plan, resources can include the Founders Vault, the Premium WhatsApp community, founder spotlights, pitch practice, mentorship, Chapter Connect, networking introductions, workshops and community-led opportunities.",
+      "keywords": [
+        "resources",
+        "vault",
+        "whatsapp group",
+        "templates",
+        "pitch decks",
+        "perks"
+      ],
+      "source": "https://thepfclub.com/membership/"
+    },
+    {
+      "id": "jobs",
+      "question": "Does Primewise have a job portal?",
+      "answer": "Yes, Primewise lists startup jobs on its job portal.",
+      "keywords": [
+        "job",
+        "jobs",
+        "hiring",
+        "career",
+        "recruit"
+      ],
+      "source": "https://thepfclub.com/startup-jobs-india/"
+    },
+    {
+      "id": "usa",
+      "question": "Does Primewise operate outside India?",
+      "answer": "Primewise has a dedicated page for its USA networking community, and its virtual events connect founders across India and international markets.",
+      "keywords": [
+        "usa",
+        "us",
+        "america",
+        "united states",
+        "europe",
+        "middle east",
+        "outside india",
+        "international"
+      ],
+      "source": "https://thepfclub.com/business-networking-usa/"
+    }
+  ]
+}

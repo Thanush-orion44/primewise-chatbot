@@ -17,6 +17,9 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   RATE_LIMIT_PER_MIN: z.coerce.number().int().default(40),
+  /** Optional. Enables LLM-written answers grounded in retrieved FAQ passages. */
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
   KNOWLEDGE_DIR: z.string().default(path.resolve(here, '../../../knowledge')),
 });
 
