@@ -32,15 +32,13 @@ async function toMeetingForm(store = new MemoryStore(() => NOW), notifier = new 
 }
 
 describe('phase 3: meeting request + lead capture', () => {
-  it('shows an honest meeting form (a request, not a booking) with consent checkboxes', async () => {
+  it('sends meeting requests to the team calendar link instead of a form', async () => {
     const { d, form } = await toMeetingForm();
     expect(d.conv.state).toBe('MEETING_COLLECT');
-    expect(form.text).toMatch(/request rather than a confirmed booking/);
-    expect(form.form?.id).toBe('meeting');
-    const names = form.form!.fields.map((f) => f.name);
-    expect(names).toEqual(expect.arrayContaining(['name', 'email', 'topic', 'consentFollowUp', 'consentMarketing']));
-    expect(form.form!.fields.find((f) => f.name === 'consentFollowUp')?.required).toBe(true);
-    expect(form.form!.notice).toMatch(/business@thepfclub.com/);
+    expect(form.form).toBeUndefined();
+    const book = form.buttons?.find((b) => b.url === 'https://cal.id/reshubansal/pfc');
+    expect(book?.label).toBe('Book a time with the team');
+    expect(book?.style).toBe('primary');
   });
 
   it('saves lead, consent, meeting and notifies the team; confirms only after saving', async () => {

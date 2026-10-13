@@ -659,13 +659,12 @@ function applicationForm(conv: Conversation, deps: Deps): Reply {
 function meetingCollect(deps: Deps): Reply {
   const { links } = deps.content;
   const buttons: Button[] = [];
-  if (links['booking']) buttons.push(link('Pick a time yourself', links['booking']));
-  buttons.push(menuButton());
+  if (links['booking']) buttons.push({ ...link('Book a time with the team', links['booking']), style: 'primary' });
+  buttons.push(action('next:human', 'Talk to the team', 'chip'), menuButton());
   return {
-    text:
-      "I'll pass your request to the team and they'll get in touch to arrange a time. " +
-      "I can't see their calendar from here, so this is a request rather than a confirmed booking.",
-    form: buildForm('meeting'),
+    text: links['booking']
+      ? 'You can pick a time that suits you directly on the team\'s calendar.'
+      : "I can't book a time from here. Please reach the team using the contact options.",
     buttons,
   };
 }
