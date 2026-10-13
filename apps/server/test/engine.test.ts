@@ -10,6 +10,7 @@ describe('phase 1: core conversation flow', () => {
       expect.arrayContaining(['role:founder', 'role:investor', 'role:member', 'role:explorer']),
     );
     expect(r.text).toMatch(/automated assistant/i);
+    expect(r.text).toContain('Riya');
   });
 
   it('founder -> goal -> next action, recommending per goal', async () => {
@@ -70,6 +71,9 @@ describe('phase 1: core conversation flow', () => {
     expect(r.text).toContain('business@thepfclub.com');
     expect(r.buttons?.some((b) => b.url?.startsWith('mailto:'))).toBe(true);
     expect(r.buttons?.some((b) => b.url === 'tel:+919315500498')).toBe(true);
+    expect(r.text).toContain('+91-9634304579');
+    expect(r.buttons?.some((b) => b.url === 'https://wa.me/919634304579')).toBe(true);
+    expect(r.buttons?.some((b) => b.url === 'https://wa.me/919999149100')).toBe(true);
   });
 
   it('understands role statements typed as free text', async () => {

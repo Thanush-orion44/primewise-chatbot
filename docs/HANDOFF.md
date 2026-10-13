@@ -5,7 +5,7 @@ Everything below is required unless marked optional. Order matters.
 ## 1. Decide / confirm (see OPEN_QUESTIONS.md)
 - Where the API will run (it is a Node service; WordPress hosting usually cannot run it). Any container host works: Render, Railway, Fly.io, a VPS, AWS/GCP. `Dockerfile` is included.
 - Privacy policy URL and who owns data deletion requests.
-- Correct phone / WhatsApp number (the site shows two different ones).
+- Website footer WhatsApp link (9467593280) differs from the bot's WhatsApp numbers.
 
 ## 2. Database (Supabase)
 1. Create a Supabase project (region: Mumbai if available).

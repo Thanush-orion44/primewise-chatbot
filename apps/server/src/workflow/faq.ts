@@ -63,8 +63,11 @@ export function buildFaqIndex(content: Content): FaqEntry[] {
   generated.push({
     id: 'contact',
     question: 'How can I contact the Primewise team?',
-    answer: `You can email ${c.email} or call ${c.phone} (${c.hours}). Offices: ${c.offices}.`,
-    keywords: ['contact', 'email', 'phone', 'call', 'reach', 'number', 'address', 'support'],
+    answer:
+      `You can email ${c.email} or call ${c.phone} (${c.hours}).` +
+      (c.whatsapp.length ? ` WhatsApp: ${c.whatsapp.join(' or ')}.` : '') +
+      ` Offices: ${c.offices}.`,
+    keywords: ['contact', 'email', 'phone', 'call', 'reach', 'whatsapp', 'number', 'address', 'support'],
     source: content.links['contact'] ?? 'https://thepfclub.com/contact/',
   });
   return [...content.faq, ...generated];

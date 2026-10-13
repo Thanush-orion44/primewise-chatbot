@@ -1,7 +1,11 @@
 {
-  "_comment": "Contact details copied from thepfclub.com footer on 2026-10-09. NOTE: the footer text shows +91 9315500498 but its WhatsApp link points to 9467593280 - confirm which is correct (see docs/OPEN_QUESTIONS.md).",
+  "_comment": "Contact details. Email/phone copied from thepfclub.com footer 2026-10-09; WhatsApp numbers supplied by Primewise 2026-10-13.",
   "email": "business@thepfclub.com",
   "phone": "+91 9315500498",
   "hours": "10am-6pm on weekdays (IST)",
-  "offices": "Gurgaon and Bangalore, India"
+  "offices": "Gurgaon and Bangalore, India",
+  "whatsapp": [
+    "+91-9634304579",
+    "+91-9999149100"
+  ]
 }

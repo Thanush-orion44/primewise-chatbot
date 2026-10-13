@@ -35,7 +35,7 @@ function readConfig(): WidgetConfig | null {
     apiUrl,
     primaryColor: color && /^#[0-9a-f]{6}$/i.test(color) ? color : '#5b3df5',
     position: (w.position ?? d['position']) === 'left' ? 'left' : 'right',
-    title: w.title ?? d['title'] ?? 'Primewise Assistant',
+    title: w.title ?? d['title'] ?? 'Riya',
     autoOpenMs: Number(w.autoOpenMs ?? d['autoOpenMs'] ?? 0) || 0,
   };
 }

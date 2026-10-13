@@ -50,6 +50,8 @@ const contactSchema = z.object({
   phone: z.string(),
   hours: z.string(),
   offices: z.string(),
+  /** WhatsApp numbers, any readable format; digits are used to build wa.me links. */
+  whatsapp: z.array(z.string()).default([]),
 });
 
 export type FaqEntry = z.infer<typeof faqEntrySchema>;
