@@ -37,7 +37,7 @@ describe('phase 3: meeting request + lead capture', () => {
     expect(d.conv.state).toBe('MEETING_COLLECT');
     expect(form.form).toBeUndefined();
     const book = form.buttons?.find((b) => b.url === 'https://cal.id/reshubansal/pfc');
-    expect(book?.label).toBe('Book a time with the team');
+    expect(book?.label).toBe("Let's schedule a meeting");
     expect(book?.style).toBe('primary');
   });
 

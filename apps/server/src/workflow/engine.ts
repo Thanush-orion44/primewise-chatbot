@@ -659,7 +659,7 @@ function applicationForm(conv: Conversation, deps: Deps): Reply {
 function meetingCollect(deps: Deps): Reply {
   const { links } = deps.content;
   const buttons: Button[] = [];
-  if (links['booking']) buttons.push({ ...link('Book a time with the team', links['booking']), style: 'primary' });
+  if (links['booking']) buttons.push({ ...link("Let's schedule a meeting", links['booking']), style: 'primary' });
   buttons.push(action('next:human', 'Talk to the team', 'chip'), menuButton());
   return {
     text: links['booking']
