@@ -9,7 +9,7 @@ describe('phase 1: core conversation flow', () => {
     expect(ids(r)).toEqual(
       expect.arrayContaining(['role:founder', 'role:investor', 'role:member', 'role:explorer']),
     );
-    expect(r.text).toMatch(/automated assistant/i);
+    expect(r.text).toMatch(/from Primewise Founders Club/i);
     expect(r.text).toContain('Riya');
   });
 
@@ -73,7 +73,8 @@ describe('phase 1: core conversation flow', () => {
     expect(r.buttons?.some((b) => b.url === 'tel:+919315500498')).toBe(true);
     expect(r.text).toContain('+91-9634304579');
     expect(r.buttons?.some((b) => b.url === 'https://wa.me/919634304579')).toBe(true);
-    expect(r.buttons?.some((b) => b.url === 'https://wa.me/919999149100')).toBe(true);
+    expect(r.text).not.toContain('9999149100');
+    expect(r.buttons?.some((b) => b.label === 'Connect over WhatsApp')).toBe(true);
   });
 
   it('understands role statements typed as free text', async () => {

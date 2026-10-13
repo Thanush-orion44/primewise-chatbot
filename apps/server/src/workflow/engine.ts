@@ -439,7 +439,7 @@ export async function render(conv: Conversation, deps: Deps): Promise<Reply> {
 function welcome(): Reply {
   return {
     text:
-      "Hi, I'm Riya, the automated assistant for Primewise Founders Club. I can help you explore " +
+      "Hi, I'm Riya, from Primewise Founders Club. I can help you explore " +
       'our community, membership plans, upcoming events, or arrange a conversation with our team.\n\n' +
       'What brings you here today?',
     buttons: [
@@ -682,7 +682,7 @@ function humanHandoff(deps: Deps): Reply {
       action('next:message', 'Leave a message', 'primary'),
       link('Email the team', `mailto:${contact.email}`),
       link('Call', `tel:${contact.phone.replace(/[^+\d]/g, '')}`),
-      ...contact.whatsapp.map((n) => link(`WhatsApp ${n}`, `https://wa.me/${n.replace(/\D/g, '')}`)),
+      ...contact.whatsapp.map((n) => link('Connect over WhatsApp', `https://wa.me/${n.replace(/\D/g, '')}`)),
       menuButton(),
     ],
   };
