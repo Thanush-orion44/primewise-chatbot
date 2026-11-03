@@ -12,12 +12,13 @@ import { RuleIntentClassifier } from './workflow/intent';
 const config = loadConfig();
 const content = loadContent(config.KNOWLEDGE_DIR);
 
-const retrieval = new KeywordFaq(buildFaqIndex(content));
+const retrieval = new KeywordFaq(buildFaqIndex(content), config.FAQ_MODE === 'helpful');
 // With an API key, fuzzy questions are answered by the LLM from retrieved passages only.
 // Without one, the bot answers from the verified FAQ and hands off the rest.
 const faq = config.ANTHROPIC_API_KEY
   ? new LlmFaq(retrieval, new AnthropicClient(config.ANTHROPIC_API_KEY, config.ANTHROPIC_MODEL), (e) =>
       console.error('LLM FAQ failed, falling back to verified FAQ only:', e),
+      config.FAQ_MODE === 'helpful',
     )
   : retrieval;
 
@@ -49,6 +50,7 @@ const deps: Deps = {
   store,
   notifier,
   now: () => new Date(),
+  answerMode: config.FAQ_MODE,
   logError,
 };
 

@@ -42,6 +42,8 @@ WooCommerce → Settings → Advanced → Webhooks → Add: Topic **Order update
 ## 8. Optional: AI answers
 Set `ANTHROPIC_API_KEY`. Fuzzy questions are then answered by Claude from retrieved FAQ passages only; answers containing an unverified price or any URL are discarded. Without the key the bot still works from the FAQ.
 
+`FAQ_MODE` (default `helpful`) controls how hard the bot tries to answer. In `helpful` mode, with the key set, any question the verified FAQ cannot answer is sent to Claude together with the whole knowledge base; general startup questions get a short "In general, ..." answer, and Primewise-specific facts it cannot verify (refunds, legal terms, dates, new prices) are left to the team. Invented prices and any URL are still discarded. Without the key it shows the closest verified topic. Set `FAQ_MODE=strict` to go back to verified-only answers with "I don't have verified information".
+
 ## 9. Admin
 Set `ADMIN_TOKEN` (24+ chars). `GET /admin/stats`, `/admin/leads`, `/admin/leads.csv` (also `tickets`, `meetings`, `event-interests`) with `Authorization: Bearer <token>`. Read-only. A visual dashboard is not built; Supabase's table editor or the CSV export covers it for now.
 

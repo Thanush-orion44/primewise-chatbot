@@ -193,3 +193,48 @@ describe('FAQ inside the conversation', () => {
     expect((await d.send(act('ask:nope'))).text).toBeTruthy();
   });
 });
+
+describe('helpful answer mode', () => {
+  const retrieval = new KeywordFaq(buildFaqIndex(content), true);
+  const off = 'Do you sponsor hackathons in Mumbai?';
+
+  it('LLM sees the whole knowledge base and its answer is returned as AI-generated', async () => {
+    const complete = vi.fn().mockResolvedValue('I cannot confirm sponsorships here, but the Primewise team can tell you.');
+    const out = await new LlmFaq(retrieval, { complete }, () => {}, true).answer(off);
+    expect(out?.kind).toBe('ai');
+    const arg = complete.mock.calls[0]![0];
+    expect(arg.system).toMatch(/Always give the visitor a useful answer/);
+    expect(arg.user).toContain('What is Primewise Founders Club?');
+    expect(arg.user).toContain('How much');
+  });
+
+  it('still drops invented prices and falls back to the closest verified topic', async () => {
+    const llm = new LlmFaq(retrieval, { complete: async () => 'Sponsorship starts at ₹5,000.' }, () => {}, true);
+    const out = await llm.answer('what mentorship options do you have for hackathons');
+    expect(out?.kind).toBe('closest');
+    expect(out?.answer).toMatch(/closest information/);
+  });
+
+  it('without an AI key, offers the closest verified topic instead of nothing', async () => {
+    const out = await retrieval.answer('tell me something about mentors');
+    expect(out).not.toBeNull();
+    expect(out?.kind).toBe('closest');
+  });
+
+  it('keeps the old strict behaviour when helpful mode is off', async () => {
+    const strict = new KeywordFaq(buildFaqIndex(content), false);
+    expect(await strict.answer('tell me something about mentors')).toBeNull();
+  });
+
+  it('chat shows the team option prominently after an AI answer and a friendly dead end', async () => {
+    const llm = new LlmFaq(retrieval, { complete: async () => 'In general, hackathon sponsors look for reach. The team can confirm specifics.' }, () => {}, true);
+    const d = driver(makeDeps({ faq: llm, answerMode: 'helpful' }));
+    const r = await d.send(say(off));
+    expect(r.text).toMatch(/^In general/);
+    expect(r.buttons?.find((b) => b.id === 'next:human')?.style).toBe('primary');
+    const d2 = driver(makeDeps({ faq: new LlmFaq(retrieval, { complete: async () => 'NOT_FOUND' }, () => {}, true), answerMode: 'helpful' }));
+    const r2 = await d2.send(say('zzqx plorp?'));
+    expect(r2.text).not.toMatch(/don't have verified information/);
+    expect(ids(r2)).toContain('next:human');
+  });
+});

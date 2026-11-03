@@ -7,6 +7,8 @@ import type { IntentClassifier } from './intent';
 export interface FaqAnswer {
   answer: string;
   sourceUrl?: string;
+  /** verified = written FAQ text; ai = generated from the knowledge base; closest = nearest verified topic. Default verified. */
+  kind?: 'verified' | 'ai' | 'closest';
 }
 
 /** Answers free-text questions from verified knowledge. Returns null when nothing verified matches. */
@@ -27,6 +29,8 @@ export interface Deps {
   store: Store;
   notifier: Notifier;
   now: () => Date;
+  /** helpful (default in production) answers more questions; strict only answers from verified text. */
+  answerMode?: 'strict' | 'helpful';
   /** Logs an unexpected failure (never include personal details). */
   logError?: (e: unknown) => void;
 }

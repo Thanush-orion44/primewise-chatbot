@@ -143,8 +143,10 @@ async function answerFaq(conv: Conversation, text: string, deps: Deps): Promise<
   const { contact } = deps.content;
   return {
     text:
-      "I don't have verified information on that, and I'd rather not guess. " +
-      `The Primewise team can answer directly at ${contact.email}.`,
+      deps.answerMode === 'helpful'
+        ? `That's one the Primewise team is best placed to answer, so they can give you an exact reply. You can write to ${contact.email} or leave a message and they'll get back to you.`
+        : "I don't have verified information on that, and I'd rather not guess. " +
+          `The Primewise team can answer directly at ${contact.email}.`,
     buttons: faqExitButtons(conv, { human: true }),
   };
 }
@@ -158,7 +160,7 @@ function faqReply(conv: Conversation, answer: FaqAnswer): Reply {
   enterFaq(conv);
   const buttons: Button[] = [];
   if (answer.sourceUrl) buttons.push(link('Read more', answer.sourceUrl));
-  buttons.push(...faqExitButtons(conv, { human: false }));
+  buttons.push(...faqExitButtons(conv, { human: answer.kind === 'ai' || answer.kind === 'closest' }));
   return { text: answer.answer, buttons };
 }
 

@@ -20,6 +20,8 @@ const schema = z.object({
   /** Optional. Enables LLM-written answers grounded in retrieved FAQ passages. */
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
+  /** helpful: always try to answer (AI from the whole knowledge base, else closest topic). strict: verified FAQ text only. */
+  FAQ_MODE: z.enum(['helpful', 'strict']).default('helpful'),
   /** memory | file | supabase. Default: supabase when credentials are set, otherwise file (dev only). */
   STORE: z.enum(['memory', 'file', 'supabase']).optional(),
   DATA_FILE: z.string().default('.data/store.json'),
