@@ -40,9 +40,8 @@ WooCommerce → Settings → Advanced → Webhooks → Add: Topic **Order update
 - Optional booking link: add `"booking": "https://calendly.com/..."` to `knowledge/links.json` and a "Pick a time yourself" button appears.
 
 ## 8. Optional: AI answers
-Set `ANTHROPIC_API_KEY`. Fuzzy questions are then answered by Claude from retrieved FAQ passages only; answers containing an unverified price or any URL are discarded. Without the key the bot still works from the FAQ.
+The bot answers only from the verified knowledge files; there is no external AI service and no API key. `FAQ_MODE` (default `helpful`) controls what happens when no FAQ entry answers a question exactly: `helpful` shows the closest verified topic, clearly labelled, and offers the team; `strict` says it has no verified information and offers the team. Add answers to `knowledge/faq.json` to close gaps.
 
-`FAQ_MODE` (default `helpful`) controls how hard the bot tries to answer. In `helpful` mode, with the key set, any question the verified FAQ cannot answer is sent to Claude together with the whole knowledge base; general startup questions get a short "In general, ..." answer, and Primewise-specific facts it cannot verify (refunds, legal terms, dates, new prices) are left to the team. Invented prices and any URL are still discarded. Without the key it shows the closest verified topic. Set `FAQ_MODE=strict` to go back to verified-only answers with "I don't have verified information".
 
 ## 9. Admin
 Set `ADMIN_TOKEN` (24+ chars). `GET /admin/stats`, `/admin/leads`, `/admin/leads.csv` (also `tickets`, `meetings`, `event-interests`) with `Authorization: Bearer <token>`. Read-only. A visual dashboard is not built; Supabase's table editor or the CSV export covers it for now.
@@ -53,3 +52,16 @@ Set `ADMIN_TOKEN` (24+ chars). `GET /admin/stats`, `/admin/leads`, `/admin/leads
 - [ ] Test: free pass, Builder checkout, Trailblazer application, meeting request, leave a message, payment webhook (use a WooCommerce test order)
 - [ ] Rate limit and CORS checked from the real domain
 - [ ] Someone owns the inbox / Slack channel that receives notifications
+
+
+## Chat logs (every conversation)
+
+Every message, from the visitor and from Riya, is stored with its time (visitor button presses are stored as plain words such as "Pressed: I'm a founder"; emails and phone numbers typed in chat are masked; form contents are saved in the lead records, not in the log). In production this lives in Supabase (`messages` table; run `supabase/migrations/0003_transcript_range.sql`).
+
+Word export, IST dates, both inclusive (default: last 7 days, maximum 92 days):
+
+- Download: `GET /admin/transcripts.docx?from=2026-11-01&to=2026-11-04` with `Authorization: Bearer <ADMIN_TOKEN>`.
+- JSON: `GET /admin/transcripts?from=...&to=...`.
+- From a terminal on any machine with the `.env`: `npm run export:chats -- 2026-11-01 2026-11-04`.
+
+The Word file has a summary table (one row per chat) and then one page per chat with Time / Who / Message. Do not schedule the 30-day clean-up mentioned at the bottom of `0001_core.sql` if chats must be kept longer. Chats contain personal data: keep `ADMIN_TOKEN` secret and follow the privacy policy's retention period.

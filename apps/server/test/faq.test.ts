@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadContent } from '../src/content';
-import { AnthropicClient, buildFaqIndex, guardAnswer, KeywordFaq, LlmFaq, tokenize } from '../src/workflow/faq';
+import { buildFaqIndex, KeywordFaq, tokenize } from '../src/workflow/faq';
 import { act, driver, ids, KNOWLEDGE_DIR, makeDeps, say } from './helpers';
 
 const content = loadContent(KNOWLEDGE_DIR);
@@ -60,85 +60,6 @@ describe('prices come only from plans.json', () => {
   });
 });
 
-describe('guardAnswer', () => {
-  const ctx = 'Builder is ₹19,999 / year. Trailblazer is ₹49,000 / year.';
-  it('accepts verified amounts in any format', () => {
-    expect(guardAnswer('Builder costs ₹19,999 a year.', ctx)).toBe(true);
-    expect(guardAnswer('Builder costs Rs. 19999.', ctx)).toBe(true);
-  });
-  it('rejects invented amounts and links', () => {
-    expect(guardAnswer('Builder costs ₹9,999.', ctx)).toBe(false);
-    expect(guardAnswer('Pay at https://evil.example', ctx)).toBe(false);
-    expect(guardAnswer('Visit www.evil.example', ctx)).toBe(false);
-  });
-});
-
-describe('LlmFaq', () => {
-  const retrieval = new KeywordFaq(buildFaqIndex(content));
-  // Weakly-related question: shares a few terms with several entries but no direct match.
-  const fuzzy = 'what do mentors teach'; // scores between the context and direct thresholds
-
-  it('skips the LLM when verified FAQ already answers strongly', async () => {
-    const llm = { complete: vi.fn() };
-    const out = await new LlmFaq(retrieval, llm).answer('what is chapter connect');
-    expect(llm.complete).not.toHaveBeenCalled();
-    expect(out?.answer).toMatch(/smaller group/);
-  });
-
-  it('the fuzzy question really is below the direct threshold', () => {
-    const s = retrieval.search(fuzzy, 1)[0]!.score;
-    expect(s).toBeGreaterThan(0.2);
-    expect(s).toBeLessThan(0.5);
-  });
-
-  it('uses the LLM answer for fuzzy questions when it passes the guard', async () => {
-    const llm = { complete: vi.fn().mockResolvedValue('Founders meet mentors in group sessions.') };
-    const out = await new LlmFaq(retrieval, llm).answer(fuzzy);
-    expect(llm.complete).toHaveBeenCalledOnce();
-    expect(out?.answer).toBe('Founders meet mentors in group sessions.');
-  });
-
-  it('drops hallucinated prices and NOT_FOUND', async () => {
-    const bad = new LlmFaq(retrieval, { complete: async () => 'Mentor sessions cost ₹4,999 right now.' });
-    const nf = new LlmFaq(retrieval, { complete: async () => 'NOT_FOUND' });
-    expect(await bad.answer(fuzzy)).toBeNull();
-    expect(await nf.answer(fuzzy)).toBeNull();
-  });
-
-  it('degrades to null when the LLM errors, and reports it', async () => {
-    const onError = vi.fn();
-    const llm = new LlmFaq(retrieval, { complete: async () => { throw new Error('boom'); } }, onError);
-    expect(await llm.answer(fuzzy)).toBeNull();
-    expect(onError).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends the question as untrusted input and the context separately', async () => {
-    const complete = vi.fn().mockResolvedValue('NOT_FOUND');
-    await new LlmFaq(retrieval, { complete }).answer('what do mentors teach');
-    const arg = complete.mock.calls[0]![0];
-    expect(arg.system).toMatch(/untrusted/);
-    expect(arg.user).toContain('<question>');
-    expect(arg.user).toContain('<context>');
-  });
-});
-
-describe('AnthropicClient', () => {
-  it('posts to the Messages API and joins text blocks', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ content: [{ type: 'text', text: 'hi ' }, { type: 'text', text: 'there' }] }), { status: 200 }),
-    );
-    const out = await new AnthropicClient('k', 'claude-haiku-5-5', fetchImpl as unknown as typeof fetch).complete({ system: 's', user: 'u' });
-    expect(out).toBe('hi there');
-    const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(url).toBe('https://api.anthropic.com/v1/messages');
-    expect((init as RequestInit).headers).toMatchObject({ 'x-api-key': 'k', 'anthropic-version': '2023-06-01' });
-  });
-  it('throws on HTTP errors', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response('no', { status: 500 }));
-    await expect(new AnthropicClient('k', 'm', fetchImpl as unknown as typeof fetch).complete({ system: '', user: '' })).rejects.toThrow('LLM HTTP 500');
-  });
-});
-
 describe('FAQ inside the conversation', () => {
   const mk = () => driver(makeDeps({ faq }));
 
@@ -195,44 +116,28 @@ describe('FAQ inside the conversation', () => {
 });
 
 describe('helpful answer mode', () => {
-  const retrieval = new KeywordFaq(buildFaqIndex(content), true);
-  const off = 'Do you sponsor hackathons in Mumbai?';
+  const helpful = new KeywordFaq(buildFaqIndex(content), true);
 
-  it('LLM sees the whole knowledge base and its answer is returned as AI-generated', async () => {
-    const complete = vi.fn().mockResolvedValue('I cannot confirm sponsorships here, but the Primewise team can tell you.');
-    const out = await new LlmFaq(retrieval, { complete }, () => {}, true).answer(off);
-    expect(out?.kind).toBe('ai');
-    const arg = complete.mock.calls[0]![0];
-    expect(arg.system).toMatch(/Always give the visitor a useful answer/);
-    expect(arg.user).toContain('What is Primewise Founders Club?');
-    expect(arg.user).toContain('How much');
-  });
-
-  it('still drops invented prices and falls back to the closest verified topic', async () => {
-    const llm = new LlmFaq(retrieval, { complete: async () => 'Sponsorship starts at ₹5,000.' }, () => {}, true);
-    const out = await llm.answer('what mentorship options do you have for hackathons');
+  it('offers the closest verified topic instead of nothing', async () => {
+    const out = await helpful.answer('tell me something about mentors');
     expect(out?.kind).toBe('closest');
     expect(out?.answer).toMatch(/closest information/);
   });
 
-  it('without an AI key, offers the closest verified topic instead of nothing', async () => {
-    const out = await retrieval.answer('tell me something about mentors');
-    expect(out).not.toBeNull();
-    expect(out?.kind).toBe('closest');
+  it('keeps exact verified answers exact', async () => {
+    const out = await helpful.answer('what is chapter connect');
+    expect(out?.kind).toBe('verified');
   });
 
-  it('keeps the old strict behaviour when helpful mode is off', async () => {
-    const strict = new KeywordFaq(buildFaqIndex(content), false);
-    expect(await strict.answer('tell me something about mentors')).toBeNull();
+  it('strict mode still returns nothing for loose matches', async () => {
+    expect(await new KeywordFaq(buildFaqIndex(content), false).answer('tell me something about mentors')).toBeNull();
   });
 
-  it('chat shows the team option prominently after an AI answer and a friendly dead end', async () => {
-    const llm = new LlmFaq(retrieval, { complete: async () => 'In general, hackathon sponsors look for reach. The team can confirm specifics.' }, () => {}, true);
-    const d = driver(makeDeps({ faq: llm, answerMode: 'helpful' }));
-    const r = await d.send(say(off));
-    expect(r.text).toMatch(/^In general/);
+  it('chat shows the team option prominently after a closest-topic answer, and a friendly dead end otherwise', async () => {
+    const d = driver(makeDeps({ faq: helpful, answerMode: 'helpful' }));
+    const r = await d.send(say('tell me something about mentors'));
     expect(r.buttons?.find((b) => b.id === 'next:human')?.style).toBe('primary');
-    const d2 = driver(makeDeps({ faq: new LlmFaq(retrieval, { complete: async () => 'NOT_FOUND' }, () => {}, true), answerMode: 'helpful' }));
+    const d2 = driver(makeDeps({ faq: helpful, answerMode: 'helpful' }));
     const r2 = await d2.send(say('zzqx plorp?'));
     expect(r2.text).not.toMatch(/don't have verified information/);
     expect(ids(r2)).toContain('next:human');

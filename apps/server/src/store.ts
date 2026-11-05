@@ -79,6 +79,16 @@ export interface StoredMessage {
   at: string;
 }
 
+/** One visitor conversation with every message, for the chat log export. */
+export interface Transcript {
+  id: string;
+  startedAt: string;
+  role?: string;
+  goal?: string;
+  leadStatus?: string;
+  messages: StoredMessage[];
+}
+
 /**
  * Persistence boundary. Implementations: MemoryStore (tests), FileStore (local dev),
  * SupabaseStore (production). Create-methods generate ids and timestamps.
@@ -104,6 +114,9 @@ export interface Store {
   createTicket(t: Omit<Ticket, 'id' | 'createdAt' | 'status'>): Promise<Ticket>;
   createMeeting(m: Omit<MeetingRequest, 'id' | 'createdAt' | 'status'>): Promise<MeetingRequest>;
   createEventInterest(e: Omit<EventInterest, 'id' | 'createdAt'>): Promise<EventInterest>;
+
+  /** Every conversation with messages in [from, to), oldest first. `limit` caps the number of messages. */
+  listTranscripts(range: { from: string; to: string }, limit?: number): Promise<Transcript[]>;
 
   /** Newest first. Used by the admin API. */
   adminList(kind: AdminKind, limit: number): Promise<Record<string, unknown>[]>;
@@ -152,7 +165,7 @@ export class MemoryStore implements Store {
 
   async appendMessage(msg: StoredMessage): Promise<void> {
     this.messages.push(msg);
-    if (this.messages.length > 5000) this.messages.splice(0, this.messages.length - 5000);
+    if (this.messages.length > 200_000) this.messages.splice(0, this.messages.length - 200_000);
     this.changed();
   }
 
@@ -219,6 +232,18 @@ export class MemoryStore implements Store {
     const rows: object[] =
       kind === 'leads' ? this.listLeads() : kind === 'tickets' ? this.listTickets() : kind === 'meetings' ? this.listMeetings() : this.listEventInterests();
     return rows.slice(0, limit) as Record<string, unknown>[];
+  }
+
+  async listTranscripts(range: { from: string; to: string }, limit = 20_000): Promise<Transcript[]> {
+    const inRange = this.messages.filter((m) => m.at >= range.from && m.at < range.to).slice(0, limit);
+    const byConv = new Map<string, StoredMessage[]>();
+    for (const m of inRange) byConv.set(m.conversationId, [...(byConv.get(m.conversationId) ?? []), m]);
+    return [...byConv.entries()]
+      .map(([id, messages]) => {
+        const c = this.conversations.get(id);
+        return { id, startedAt: c?.createdAt ?? messages[0]!.at, role: c?.role, goal: c?.goal, leadStatus: c?.leadStatus, messages };
+      })
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   }
 
   async adminStats(): Promise<AdminStats> {

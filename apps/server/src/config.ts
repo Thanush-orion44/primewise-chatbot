@@ -17,10 +17,7 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   RATE_LIMIT_PER_MIN: z.coerce.number().int().default(40),
-  /** Optional. Enables LLM-written answers grounded in retrieved FAQ passages. */
-  ANTHROPIC_API_KEY: z.string().optional(),
-  ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
-  /** helpful: always try to answer (AI from the whole knowledge base, else closest topic). strict: verified FAQ text only. */
+  /** helpful: no exact answer -> closest verified topic, then the team. strict: exact verified answers only. */
   FAQ_MODE: z.enum(['helpful', 'strict']).default('helpful'),
   /** memory | file | supabase. Default: supabase when credentials are set, otherwise file (dev only). */
   STORE: z.enum(['memory', 'file', 'supabase']).optional(),

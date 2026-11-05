@@ -5,7 +5,7 @@ A hybrid chatbot for thepfclub.com (WordPress): a **deterministic conversation w
 ```
 WordPress page ── <script> widget (Shadow DOM, 13 KB) ──HTTPS──▶ API (Node/Fastify)
                                                                    ├─ workflow engine (state machine)
-                                                                   ├─ FAQ retrieval (+ optional Claude, guarded)
+                                                                   ├─ FAQ retrieval (verified answers only)
                                                                    ├─ store: Supabase (prod) / file (dev)
                                                                    ├─ notifier: webhook → Slack/CRM/email
                                                                    ├─ /webhooks/woocommerce (payment verification)
@@ -29,6 +29,7 @@ npm install
 npm run build:wp   # builds the widget and copies it into the WP plugin
 npm run dev        # API on http://localhost:8787  (data in apps/server/.data/store.json)
 npm run dev:widget # demo page on http://localhost:8080 (separate terminal)
+npm run export:chats -- 2026-11-01 2026-11-04   # every chat in a date range as a Word file
 npm test           # 125 tests
 ```
 
@@ -37,7 +38,7 @@ Open http://localhost:8080 and click the bubble. `npm run package:wp` produces `
 ## Build phases (git history follows these)
 
 1. **Core chatbot**: welcome, visitor type, goals, next actions, human contact
-2. **Knowledge base**: verified FAQ retrieval, optional guarded LLM, honest "I don't know"
+2. **Knowledge base**: verified FAQ retrieval, closest-topic fallback, no external AI
 3. **Lead capture**: forms, consent records, Supabase store, team notifications
 4. **Membership**: verified plan cards, checkout hand-off, Trailblazer application, WooCommerce webhook
 5. **Events**: events list, details, interest capture

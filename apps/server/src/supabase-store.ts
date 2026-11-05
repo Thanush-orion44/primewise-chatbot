@@ -10,6 +10,7 @@ import {
   type MeetingRequest,
   type Store,
   type StoredMessage,
+  type Transcript,
   type Ticket,
 } from './store';
 
@@ -167,6 +168,31 @@ export class SupabaseStore implements Store {
     const table = { leads: 'leads', tickets: 'support_tickets', meetings: 'meeting_requests', event_interests: 'event_interests' }[kind];
     const order = kind === 'leads' ? 'updated_at.desc' : 'created_at.desc';
     return this.rest<Record<string, unknown>[]>(table, { query: `select=*&order=${order}&limit=${Math.min(Math.max(limit, 1), 1000)}` });
+  }
+
+  async listTranscripts(range: { from: string; to: string }, limit = 20_000): Promise<Transcript[]> {
+    const rows = await this.rest<{ conversation_id: string; role: 'user' | 'bot'; text: string; created_at: string }[]>('messages', {
+      query: `select=conversation_id,role,text,created_at&created_at=gte.${encodeURIComponent(range.from)}&created_at=lt.${encodeURIComponent(range.to)}&order=created_at.asc&limit=${Math.min(Math.max(limit, 1), 50_000)}`,
+    });
+    const byConv = new Map<string, StoredMessage[]>();
+    for (const r of rows) {
+      const m: StoredMessage = { conversationId: r.conversation_id, role: r.role, text: r.text, at: r.created_at };
+      byConv.set(r.conversation_id, [...(byConv.get(r.conversation_id) ?? []), m]);
+    }
+    const ids = [...byConv.keys()];
+    const meta = new Map<string, Conversation>();
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50).join(',');
+      const convs = await this.rest<{ id: string; data: Conversation }[]>('conversations', { query: `select=id,data&id=in.(${chunk})` });
+      for (const c of convs) meta.set(c.id, c.data);
+    }
+    return ids
+      .map((id) => {
+        const messages = byConv.get(id)!;
+        const c = meta.get(id);
+        return { id, startedAt: c?.createdAt ?? messages[0]!.at, role: c?.role, goal: c?.goal, leadStatus: c?.leadStatus, messages };
+      })
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   }
 
   async adminStats(): Promise<AdminStats> {

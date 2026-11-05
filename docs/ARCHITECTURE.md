@@ -12,7 +12,7 @@ Action ids: `role:*`, `goal:*`, `next:*`, `plan:*`, `event:*`, `ask:*`, `menu`, 
 | Interface | Implementations |
 |---|---|
 | `Store` | `MemoryStore`, `FileStore`, `SupabaseStore` |
-| `FaqService` | `KeywordFaq`, `LlmFaq` (wraps retrieval + Claude + guard) |
+| `FaqService` | `KeywordFaq` (deterministic retrieval; closest-topic fallback in helpful mode) |
 | `EventProvider` | `StaticEventProvider` → replace with a WordPress/Eventin reader |
 | `Notifier` | `LogNotifier`, `WebhookNotifier`, `CompositeNotifier` |
 | `IntentClassifier` | `RuleIntentClassifier` |
