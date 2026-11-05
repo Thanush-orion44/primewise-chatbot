@@ -32,6 +32,8 @@ export interface Conversation {
   /** State to return to after an FAQ detour. */
   resumeState?: StateName;
   leadId?: string;
+  /** References (PW-XXXXXXXX) shown to the visitor after each form they submitted. */
+  refs?: string[];
   leadStatus: LeadStatus;
   turnCount: number;
   createdAt: string;

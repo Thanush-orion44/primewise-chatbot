@@ -305,6 +305,7 @@ async function onForm(
       buttons: [menuButton()],
     };
   }
+  conv.refs = [...(conv.refs ?? []), reference];
   conv.state = spec.confirm;
   return confirmReply(spec, v.data, reference, deps);
 }

@@ -21,7 +21,7 @@ Action ids: `role:*`, `goal:*`, `next:*`, `plan:*`, `event:*`, `ask:*`, `menu`, 
 - Prices come only from `plans.json`; FAQ text containing a price is rejected by a test.
 - A submission is confirmed only after the database write succeeded; notification failure never fails a submission.
 - Payment status changes only via the signed webhook.
-- Transcripts never contain raw emails/phones; real contact data enters only through consented forms.
+- Transcripts keep everything the visitor types, including form details (by decision of Primewise). Treat the messages table and the Word export as personal data: admin-only access, retention per the privacy policy.
 - Unknown session id → restart at welcome, never an error.
 
 ## Security notes

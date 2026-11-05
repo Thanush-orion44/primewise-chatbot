@@ -27,7 +27,7 @@ const fmtDateTime = (iso: string): string =>
 const fmtTime = (iso: string): string =>
   new Intl.DateTimeFormat('en-GB', { timeZone: IST, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(iso));
 
-const ref = (id: string): string => `PW-${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+const chatId = (id: string): string => id.replace(/-/g, '').slice(0, 8);
 const FONT = 'Calibri';
 const border = { style: BorderStyle.SINGLE, size: 4, color: 'D9D9E3' };
 const borders = { top: border, bottom: border, left: border, right: border };
@@ -52,14 +52,14 @@ export async function buildTranscriptDocx(transcripts: Transcript[], opts: DocxO
   const children: (Paragraph | Table)[] = [
     new Paragraph({ heading: HeadingLevel.TITLE, children: [run('Riya chat log', { bold: true, size: 44 })] }),
     new Paragraph({ children: [run(`Primewise Founders Club · ${opts.rangeLabel}`, { color: '555566' })] }),
-    new Paragraph({ spacing: { after: 240 }, children: [run(`${transcripts.length} conversations · ${totalMessages} messages. Emails and phone numbers typed in chat are masked.`, { color: '555566' })] }),
+    new Paragraph({ spacing: { after: 240 }, children: [run(`${transcripts.length} conversations · ${totalMessages} messages. Contains personal details: handle in line with the privacy policy.`, { color: '555566' })] }),
   ];
 
   if (transcripts.length === 0) {
     children.push(new Paragraph({ children: [run('No conversations in this period.')] }));
   } else {
     const W = [500, 2000, 1700, 2300, 800, 2060]; // 9360 total
-    const head = ['#', 'Started (IST)', 'Visitor', 'Goal', 'Msgs', 'Ref'];
+    const head = ['#', 'Started (IST)', 'Visitor', 'Goal', 'Msgs', 'Reference'];
     children.push(
       new Table({
         width: { size: 9360, type: WidthType.DXA },
@@ -75,7 +75,7 @@ export async function buildTranscriptDocx(transcripts: Transcript[], opts: DocxO
                   t.role ?? 'unknown',
                   (t.goal && opts.goalLabel(t.goal)) || '-',
                   String(t.messages.length),
-                  ref(t.id),
+                  t.refs?.length ? t.refs.join('\n') : '-',
                 ].map((v, i) => cell(v, W[i]!)),
               }),
           ),
@@ -86,7 +86,7 @@ export async function buildTranscriptDocx(transcripts: Transcript[], opts: DocxO
     transcripts.forEach((t, n) => {
       children.push(new Paragraph({ children: [new PageBreak()] }));
       children.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [run(`Chat ${n + 1} · ${fmtDateTime(t.startedAt)}`, { bold: true, size: 28 })] }));
-      const meta = [`Reference ${ref(t.id)}`, `Visitor type: ${t.role ?? 'unknown'}`, `Goal: ${(t.goal && opts.goalLabel(t.goal)) || '-'}`];
+      const meta = [`Chat ID ${chatId(t.id)}`, ...(t.refs?.length ? [`Reference given to visitor: ${t.refs.join(', ')}`] : []), `Visitor type: ${t.role ?? 'unknown'}`, `Goal: ${(t.goal && opts.goalLabel(t.goal)) || '-'}`];
       if (t.leadStatus) meta.push(`Progress: ${t.leadStatus.replace(/_/g, ' ')}`);
       children.push(new Paragraph({ spacing: { after: 160 }, children: [run(meta.join('  ·  '), { color: '555566' })] }));
       const W2 = [1100, 1100, 7160];

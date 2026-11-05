@@ -69,7 +69,7 @@ describe('phase 4: membership flow', () => {
     const done = await d.send({
       type: 'form',
       formId: 'application',
-      values: { name: 'Meera Nair', email: 'meera@startup.io', company: 'Startup IO', designation: 'CEO', message: 'Series A soon', consentFollowUp: true, website: '' },
+      values: { name: 'Meera Nair', email: 'meera@startup.io', phone: '9988776655', company: 'Startup IO', designation: 'CEO', message: 'Series A soon', consentFollowUp: true, website: '' },
     });
     expect(d.conv.state).toBe('MEMBERSHIP_CONFIRM');
     expect(done.text).toMatch(/approval isn't guaranteed/);

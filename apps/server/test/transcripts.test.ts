@@ -53,12 +53,35 @@ describe('chat log', () => {
     expect(xml).toContain('Riya');
     expect(xml).toContain('Visitor');
     expect(xml).toContain('what is chapter connect');
-    expect(xml).not.toContain('asha@example.com');
+    expect(xml).toContain('asha@example.com');
 
     const json = (await app.inject({ method: 'GET', url: `/admin/transcripts?from=${day}&to=${day}`, headers: { authorization: `Bearer ${TOKEN}` } })).json();
     expect(json.count).toBe(1);
     expect(json.conversations[0].role).toBe('founder');
     expect(json.conversations[0].messages.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('shows the form details and the same reference the visitor was given', async () => {
+    const store = new MemoryStore(() => NOW);
+    app = await buildApp({ config: makeConfig({ ADMIN_TOKEN: TOKEN }), deps: makeDeps({ store }) });
+    const id = ((await chat(app, { input: { type: 'start' } })).json()).conversationId as string;
+    await chat(app, { conversationId: id, input: { type: 'action', id: 'human' } });
+    await chat(app, { conversationId: id, input: { type: 'action', id: 'next:message' } });
+    const done = (
+      await chat(app, {
+        conversationId: id,
+        input: { type: 'form', formId: 'handoff', values: { name: 'Ravi Kumar', email: 'ravi@example.com', phone: '9123456780', reason: 'payment', message: 'My payment failed', consentFollowUp: true } },
+      })
+    ).json();
+    const reference = /PW-[0-9A-F]{8}/.exec(done.reply.text)?.[0] as string;
+    expect(reference).toBeTruthy();
+
+    const day = NOW.toISOString().slice(0, 10);
+    const res = await app.inject({ method: 'GET', url: `/admin/transcripts.docx?from=${day}&to=${day}`, headers: { authorization: `Bearer ${TOKEN}` } });
+    const xml = docText(res.rawPayload);
+    for (const v of ['Ravi Kumar', 'ravi@example.com', '9123456780', 'Payment or checkout problem', 'My payment failed']) expect(xml).toContain(v);
+    expect(xml).toContain(reference);
+    expect(xml).toContain('Reference given to visitor');
   });
 
   it('needs the admin token and a valid range', async () => {

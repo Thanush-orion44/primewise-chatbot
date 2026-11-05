@@ -1,4 +1,5 @@
 import type { Deps } from './workflow/deps';
+import { buildForm, type FormKind } from './workflow/forms';
 
 const ROLE_LABEL: Record<string, string> = {
   founder: "I'm a founder",
@@ -39,7 +40,27 @@ export async function describeAction(id: string, deps: Deps): Promise<string> {
   return `Pressed: ${label ?? id}`;
 }
 
-export const describeForm = (formId: string): string => `Submitted the ${formId} form`;
+const CONSENT_LABEL: Record<string, string> = {
+  consentFollowUp: 'Agreed to be contacted',
+  consentMarketing: 'Agreed to event news',
+};
+
+const FORM_KINDS: readonly string[] = ['meeting', 'handoff', 'application', 'event'];
+
+/** The form as the visitor submitted it, field by field, for the chat log (Word export). */
+export function describeForm(formId: string, values: Record<string, string | boolean>): string {
+  if (!FORM_KINDS.includes(formId)) return `Submitted the ${formId} form`;
+  const form = buildForm(formId as FormKind);
+  const lines = form.fields.map((f) => {
+    const v = values[f.name];
+    if (v === undefined || v === '') return null;
+    const label = CONSENT_LABEL[f.name] ?? f.label.replace(/\s*\(optional\)/i, '').replace(/[?.:]+$/, '');
+    if (f.type === 'checkbox') return `${label}: ${v === true ? 'Yes' : 'No'}`;
+    const shown = f.type === 'select' ? (f.options?.find((o) => o.value === v)?.label ?? String(v)) : String(v);
+    return `${label}: ${shown}`;
+  });
+  return [`Submitted the form "${form.title}"`, ...lines.filter((l): l is string => l !== null)].join('\n');
+}
 
 /** Old rows were stored as "[action] id"; show them readably. */
 export const tidyStoredText = (t: string): string =>

@@ -9,7 +9,7 @@ Everything below is required unless marked optional. Order matters.
 
 ## 2. Database (Supabase)
 1. Create a Supabase project (region: Mumbai if available).
-2. Run `supabase/migrations/0001_core.sql`, then `0002_events.sql` (SQL editor or `supabase db push`).
+2. Run `supabase/migrations/0001_core.sql`, `0002_events.sql`, then `0003_transcript_range.sql` (SQL editor or `supabase db push`).
 3. Copy the **service-role** key and project URL into the API's environment (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`). Never put the service key in WordPress or any browser code. RLS is enabled with no policies, so the anon key cannot read anything.
 4. Optional: schedule the 30-day conversation cleanup shown at the bottom of `0001_core.sql`.
 
@@ -56,7 +56,7 @@ Set `ADMIN_TOKEN` (24+ chars). `GET /admin/stats`, `/admin/leads`, `/admin/leads
 
 ## Chat logs (every conversation)
 
-Every message, from the visitor and from Riya, is stored with its time (visitor button presses are stored as plain words such as "Pressed: I'm a founder"; emails and phone numbers typed in chat are masked; form contents are saved in the lead records, not in the log). In production this lives in Supabase (`messages` table; run `supabase/migrations/0003_transcript_range.sql`).
+Every message, from the visitor and from Riya, is stored with its time. Nothing is masked: names, emails and phone numbers typed in chat, and everything submitted in a form (field by field), appear in the log as entered. Button presses are stored as plain words such as "Pressed: I'm a founder". Each form submission is also saved as a structured record (lead, ticket, meeting request, application or event interest) with the reference (PW-XXXXXXXX) that Riya shows the visitor; the Word log shows the same reference, so the two can be matched. In production this lives in Supabase (`messages` table; run `supabase/migrations/0003_transcript_range.sql`).
 
 Word export, IST dates, both inclusive (default: last 7 days, maximum 92 days):
 

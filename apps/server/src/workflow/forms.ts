@@ -42,7 +42,7 @@ const FIELDS: Record<FormKind, { title: string; submit: string; fields: FormFiel
     fields: [
       f('name', 'Full name', 'text', { required: true, maxLength: 100 }),
       f('email', 'Email', 'email', { required: true, maxLength: 254 }),
-      f('phone', 'Phone (optional)', 'tel', { maxLength: 20 }),
+      f('phone', 'Phone (10-digit Indian mobile)', 'tel', { required: true, maxLength: 20, placeholder: '98765 43210' }),
       f('company', 'Company (optional)', 'text', { maxLength: 150 }),
       f('topic', 'What would you like to discuss?', 'select', { required: true, options: [...TOPICS] }),
       f('message', 'Anything we should know? (optional)', 'textarea', { maxLength: 1000 }),
@@ -55,7 +55,7 @@ const FIELDS: Record<FormKind, { title: string; submit: string; fields: FormFiel
     fields: [
       f('name', 'Full name', 'text', { required: true, maxLength: 100 }),
       f('email', 'Email', 'email', { required: true, maxLength: 254 }),
-      f('phone', 'Phone (optional)', 'tel', { maxLength: 20 }),
+      f('phone', 'Phone (10-digit Indian mobile)', 'tel', { required: true, maxLength: 20, placeholder: '98765 43210' }),
       f('reason', 'What is this about?', 'select', { required: true, options: [...REASONS] }),
       f('message', 'How can we help?', 'textarea', { required: true, maxLength: 1000 }),
       ...CONSENT_FIELDS,
@@ -67,7 +67,7 @@ const FIELDS: Record<FormKind, { title: string; submit: string; fields: FormFiel
     fields: [
       f('name', 'Full name', 'text', { required: true, maxLength: 100 }),
       f('email', 'Email', 'email', { required: true, maxLength: 254 }),
-      f('phone', 'Phone (optional)', 'tel', { maxLength: 20 }),
+      f('phone', 'Phone (10-digit Indian mobile)', 'tel', { required: true, maxLength: 20, placeholder: '98765 43210' }),
       ...CONSENT_FIELDS,
     ],
   },
@@ -77,7 +77,7 @@ const FIELDS: Record<FormKind, { title: string; submit: string; fields: FormFiel
     fields: [
       f('name', 'Full name', 'text', { required: true, maxLength: 100 }),
       f('email', 'Email', 'email', { required: true, maxLength: 254 }),
-      f('phone', 'Phone (optional)', 'tel', { maxLength: 20 }),
+      f('phone', 'Phone (10-digit Indian mobile)', 'tel', { required: true, maxLength: 20, placeholder: '98765 43210' }),
       f('company', 'Company', 'text', { required: true, maxLength: 150 }),
       f('designation', 'Your role', 'text', { required: true, maxLength: 100 }),
       f('message', 'Tell us about your business and goals (optional)', 'textarea', { maxLength: 1000 }),
@@ -101,7 +101,7 @@ export function buildForm(
 export interface ContactData {
   name: string;
   email: string;
-  phone?: string;
+  phone: string;
   company?: string;
   designation?: string;
   topic?: string;
@@ -122,12 +122,13 @@ const base = {
     .max(254)
     .email('Please enter a valid email address.'),
   phone: z
-    .string()
+    .string({ required_error: 'Please enter your phone number.' })
     .trim()
     .max(20)
-    .optional()
-    .transform((v) => (v ? v.replace(/[\s().-]/g, '') : undefined))
-    .refine((v) => v === undefined || /^\+?\d{8,15}$/.test(v), 'Please enter a valid phone number.'),
+    .transform((v) => v.replace(/[\s().-]/g, ''))
+    .transform((v) => /^(?:\+?91|0)?([6-9]\d{9})$/.exec(v)?.[1] ?? null)
+    .refine((v): v is string => v !== null, 'Please enter a valid 10-digit Indian mobile number.')
+    .transform((v) => `+91${v}`),
   message: optional(1000),
   consentFollowUp: z.literal(true, { errorMap: () => ({ message: 'We need your agreement to contact you.' }) }),
   consentMarketing: z.boolean().optional().default(false),

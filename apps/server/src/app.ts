@@ -5,7 +5,6 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Config } from './config';
 import { describeAction, describeForm } from './transcripts';
-import { redactPii } from './workflow/redact';
 import { newConversation, step } from './workflow/engine';
 import type { Reply } from './types';
 import { adminRoutes } from './routes/admin';
@@ -121,11 +120,11 @@ async function recordTurn(deps: Deps, conversationId: string, input: UserInput, 
   const at = deps.now().toISOString();
   const userText =
     input.type === 'text'
-      ? redactPii(input.text)
+      ? input.text
       : input.type === 'action'
         ? await describeAction(input.id, deps).catch(() => `Pressed: ${input.id}`)
         : input.type === 'form'
-          ? describeForm(input.formId)
+          ? describeForm(input.formId, input.values)
           : 'Opened the chat';
   try {
     await deps.store.appendMessage({ conversationId, role: 'user', text: userText, at });

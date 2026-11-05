@@ -3,7 +3,7 @@ import { MemoryStore } from '../src/store';
 import { StaticEventProvider } from '../src/workflow/events-provider';
 import { act, driver, makeDeps, NOW, RecordingNotifier, say } from './helpers';
 
-const good = { name: 'Asha Rao', email: 'asha@example.com', consentFollowUp: true, website: '' };
+const good = { name: 'Asha Rao', email: 'asha@example.com', phone: '9876543210', consentFollowUp: true, website: '' };
 
 describe('phase 5: events', () => {
   it('lists upcoming events from the provider with dates', async () => {

@@ -86,6 +86,8 @@ export interface Transcript {
   role?: string;
   goal?: string;
   leadStatus?: string;
+  /** References the visitor was given after submitting forms. */
+  refs?: string[];
   messages: StoredMessage[];
 }
 
@@ -241,7 +243,7 @@ export class MemoryStore implements Store {
     return [...byConv.entries()]
       .map(([id, messages]) => {
         const c = this.conversations.get(id);
-        return { id, startedAt: c?.createdAt ?? messages[0]!.at, role: c?.role, goal: c?.goal, leadStatus: c?.leadStatus, messages };
+        return { id, startedAt: c?.createdAt ?? messages[0]!.at, role: c?.role, goal: c?.goal, leadStatus: c?.leadStatus, refs: c?.refs, messages };
       })
       .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   }

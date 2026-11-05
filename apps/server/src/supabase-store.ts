@@ -190,7 +190,7 @@ export class SupabaseStore implements Store {
       .map((id) => {
         const messages = byConv.get(id)!;
         const c = meta.get(id);
-        return { id, startedAt: c?.createdAt ?? messages[0]!.at, role: c?.role, goal: c?.goal, leadStatus: c?.leadStatus, messages };
+        return { id, startedAt: c?.createdAt ?? messages[0]!.at, role: c?.role, goal: c?.goal, leadStatus: c?.leadStatus, refs: c?.refs, messages };
       })
       .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   }

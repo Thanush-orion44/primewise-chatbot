@@ -11,7 +11,7 @@ The workflow doc's core idea is right: **separate conversation flow, AI, busines
 | "Event registration: submit and confirm" | Link to the event page + optional "keep me posted" | Registration lives on the website; duplicating it risks double systems |
 | LLM does intent detection | Rules for intent, buttons first; LLM only rewrites answers from retrieved FAQ passages | Cheaper, testable, predictable. Free text is a fallback, not the main path |
 | Consent: "ask permission before storing" | Required follow-up consent + optional marketing consent, stored with wording version | Auditable under DPDP/GDPR |
-| (not in doc) | PII masking in transcripts, honeypot, rate limit, CORS allowlist, per-session locking, RLS | Public endpoint on a site collecting personal data |
+| (not in doc) | honeypot, rate limit, CORS allowlist, per-session locking, RLS | Public endpoint on a site collecting personal data |
 | (not in doc) | Output guard: unverified ₹ amounts and URLs from the model are dropped | Enforces "AI must not invent prices" in code rather than only in the prompt |
 | (not in doc) | Question-shaped text goes to FAQ before navigation ("how often are events held?") | Keyword intents alone misroute questions |
 | Admin dashboard | Read-only API + CSV | Enough for the team to work leads now; a UI is easy later on top of the same endpoints |

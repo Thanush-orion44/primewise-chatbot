@@ -6,8 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app';
 import { FileStore, MemoryStore } from '../src/store';
 import { SupabaseStore } from '../src/supabase-store';
-import { redactPii } from '../src/workflow/redact';
-import { validateForm } from '../src/workflow/forms';
+import { buildForm, validateForm } from '../src/workflow/forms';
 import { CompositeNotifier, WebhookNotifier } from '../src/notifier';
 import { act, driver, ids, makeConfig, makeDeps, NOW, RecordingNotifier, say } from './helpers';
 
@@ -88,6 +87,32 @@ describe('phase 3: meeting request + lead capture', () => {
     expect(store.listLeads()).toHaveLength(0);
   });
 
+  it.each([
+    ['9876543210', '+919876543210'],
+    ['98765 43210', '+919876543210'],
+    ['+91 98765-43210', '+919876543210'],
+    ['09876543210', '+919876543210'],
+    ['919876543210', '+919876543210'],
+  ])('accepts Indian mobile %s and stores %s', async (input, stored) => {
+    const { d, store } = await toMeetingForm();
+    await d.send({ type: 'form', formId: 'meeting', values: { ...good, phone: input } });
+    expect(store.listLeads()[0]?.phone).toBe(stored);
+  });
+
+  it.each([['5876543210'], ['98765'], ['98765432101'], ['abcdefghij'], ['+1 415 555 0132'], ['']])('rejects phone %j', async (input) => {
+    const { d, store } = await toMeetingForm();
+    const r = await d.send({ type: 'form', formId: 'meeting', values: { ...good, phone: input } });
+    expect(r.form?.errors?.phone).toBeTruthy();
+    expect(store.listLeads()).toHaveLength(0);
+  });
+
+  it('every form asks for the phone number as a required field', async () => {
+    for (const kind of ['meeting', 'handoff', 'application', 'event'] as const) {
+      const f = buildForm(kind).fields.find((x) => x.name === 'phone');
+      expect(f?.required, kind).toBe(true);
+    }
+  });
+
   it('silently drops honeypot submissions without storing anything', async () => {
     const { d, store, notifier } = await toMeetingForm();
     const r = await d.send({ type: 'form', formId: 'meeting', values: { ...good, website: 'http://spam.example' } });
@@ -160,7 +185,7 @@ describe('phase 3: human handoff', () => {
     const r = await d.send({
       type: 'form',
       formId: 'handoff',
-      values: { name: 'Ravi K', email: 'ravi@example.com', reason: 'payment', message: 'My payment failed twice', consentFollowUp: true },
+      values: { name: 'Ravi K', email: 'ravi@example.com', phone: '9123456780', reason: 'payment', message: 'My payment failed twice', consentFollowUp: true },
     });
     expect(d.conv.state).toBe('HANDOFF_CONFIRM');
     expect(store.listTickets()[0]).toMatchObject({ reason: 'payment', status: 'open' });
@@ -174,23 +199,13 @@ describe('phase 3: human handoff', () => {
   });
 });
 
-describe('PII redaction', () => {
-  it.each([
-    ['mail me at asha@example.com please', 'mail me at [email] please'],
-    ['call +91 98765 43210 now', 'call [phone] now'],
-    ['my number is 9876543210', 'my number is [phone]'],
-    ['I have 2 events and 12 mentors', 'I have 2 events and 12 mentors'],
-    ['pay ₹19,999 per year', 'pay ₹19,999 per year'],
-  ])('%s', (input, out) => expect(redactPii(input)).toBe(out));
-});
-
 describe('transcripts via the API', () => {
   let app: FastifyInstance | undefined;
   afterEach(async () => {
     await app?.close();
   });
 
-  it('stores redacted user text and never raw contact details', async () => {
+  it('logs what the visitor typed, unmasked, so the team can read the full chat', async () => {
     const store = new MemoryStore(() => NOW);
     app = await buildApp({ config: makeConfig(), deps: makeDeps({ store }) });
     const first = (await app.inject({ method: 'POST', url: '/api/chat', payload: { input: { type: 'start' } } })).json();
@@ -200,8 +215,7 @@ describe('transcripts via the API', () => {
       payload: { conversationId: first.conversationId, input: { type: 'text', text: 'my email is asha@example.com' } },
     });
     const all = store.listMessages(first.conversationId).map((m) => m.text).join('\n');
-    expect(all).toContain('[email]');
-    expect(all).not.toContain('asha@example.com');
+    expect(all).toContain('asha@example.com');
   });
 
   it('returns 503 when conversation state cannot be saved', async () => {
