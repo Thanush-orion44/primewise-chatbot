@@ -80,9 +80,11 @@ export async function buildApp({ config, deps }: AppOptions): Promise<FastifyIns
     if (!parsed.success) return reply.code(400).send({ error: 'invalid_request' });
     const { conversationId, input } = parsed.data;
 
-    const id = conversationId ?? randomUUID();
+    // Opening the chat always begins a new conversation, so every visit has its own log, even when the
+    // browser tab kept the previous conversation id.
+    const id = input.type === 'start' ? randomUUID() : (conversationId ?? randomUUID());
     return serialize(id, async () => {
-      const existing = conversationId ? await deps.store.getConversation(id) : null;
+      const existing = input.type !== 'start' && conversationId ? await deps.store.getConversation(id) : null;
       const fresh = !existing;
       const conv = existing ?? newConversation(id, deps.now());
       // An unknown/expired session always restarts at the welcome screen.

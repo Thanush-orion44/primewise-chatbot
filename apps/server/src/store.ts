@@ -88,6 +88,8 @@ export interface Transcript {
   leadStatus?: string;
   /** References the visitor was given after submitting forms. */
   refs?: string[];
+  /** 2, 3, ... when an older log held several visits under one conversation id; absent for the first. */
+  segment?: number;
   messages: StoredMessage[];
 }
 
@@ -137,6 +139,50 @@ interface Snapshot {
   tickets: Ticket[];
   meetings: MeetingRequest[];
   eventInterests?: EventInterest[];
+}
+
+const START_MARKERS = new Set(['Opened the chat', '[start]']);
+const ROLE_FROM_PRESS: Record<string, string> = {
+  "Pressed: I'm a founder": 'founder',
+  "Pressed: I'm an investor": 'investor',
+  "Pressed: I'm already a member": 'member',
+  "Pressed: I'm exploring Primewise": 'explorer',
+};
+
+/**
+ * Groups logged messages into one Transcript per visit. Every visit has its own conversation id, but
+ * older logs reused one id across page reloads, so a conversation is also split wherever the visitor
+ * opened the chat again.
+ */
+export function buildTranscripts(messages: StoredMessage[], convOf: (id: string) => Conversation | undefined): Transcript[] {
+  const byConv = new Map<string, StoredMessage[]>();
+  for (const m of messages) byConv.set(m.conversationId, [...(byConv.get(m.conversationId) ?? []), m]);
+  const out: Transcript[] = [];
+  for (const [id, msgs] of byConv) {
+    const parts: StoredMessage[][] = [];
+    for (const m of msgs) {
+      const last = parts.at(-1);
+      if (!last || (m.role === 'user' && START_MARKERS.has(m.text) && last.some((x) => !START_MARKERS.has(x.text) && x.role === 'user'))) parts.push([m]);
+      else last.push(m);
+    }
+    const c = convOf(id);
+    parts.forEach((part, i) => {
+      const single = parts.length === 1;
+      const refs = single && c?.refs ? c.refs : [...new Set(part.flatMap((m) => (m.role === 'bot' ? (m.text.match(/PW-[0-9A-F]{8}/g) ?? []) : [])))];
+      const role = single ? c?.role : part.map((m) => ROLE_FROM_PRESS[m.text]).find(Boolean);
+      out.push({
+        id,
+        startedAt: i === 0 && c?.createdAt && c.createdAt <= part[0]!.at ? c.createdAt : part[0]!.at,
+        role,
+        goal: single ? c?.goal : undefined,
+        leadStatus: single ? c?.leadStatus : refs.length ? 'captured' : undefined,
+        refs: refs.length ? refs : undefined,
+        segment: i === 0 ? undefined : i + 1,
+        messages: part,
+      });
+    });
+  }
+  return out.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 }
 
 const TTL_MS = 6 * 3600_000;
@@ -238,14 +284,7 @@ export class MemoryStore implements Store {
 
   async listTranscripts(range: { from: string; to: string }, limit = 20_000): Promise<Transcript[]> {
     const inRange = this.messages.filter((m) => m.at >= range.from && m.at < range.to).slice(0, limit);
-    const byConv = new Map<string, StoredMessage[]>();
-    for (const m of inRange) byConv.set(m.conversationId, [...(byConv.get(m.conversationId) ?? []), m]);
-    return [...byConv.entries()]
-      .map(([id, messages]) => {
-        const c = this.conversations.get(id);
-        return { id, startedAt: c?.createdAt ?? messages[0]!.at, role: c?.role, goal: c?.goal, leadStatus: c?.leadStatus, refs: c?.refs, messages };
-      })
-      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    return buildTranscripts(inRange, (id) => this.conversations.get(id));
   }
 
   async adminStats(): Promise<AdminStats> {

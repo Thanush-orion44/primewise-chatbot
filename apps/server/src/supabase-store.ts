@@ -1,5 +1,6 @@
 import type { Conversation, LeadStatus } from './types';
 import {
+  buildTranscripts,
   furthest,
   type AdminKind,
   type AdminStats,
@@ -174,25 +175,15 @@ export class SupabaseStore implements Store {
     const rows = await this.rest<{ conversation_id: string; role: 'user' | 'bot'; text: string; created_at: string }[]>('messages', {
       query: `select=conversation_id,role,text,created_at&created_at=gte.${encodeURIComponent(range.from)}&created_at=lt.${encodeURIComponent(range.to)}&order=created_at.asc&limit=${Math.min(Math.max(limit, 1), 50_000)}`,
     });
-    const byConv = new Map<string, StoredMessage[]>();
-    for (const r of rows) {
-      const m: StoredMessage = { conversationId: r.conversation_id, role: r.role, text: r.text, at: r.created_at };
-      byConv.set(r.conversation_id, [...(byConv.get(r.conversation_id) ?? []), m]);
-    }
-    const ids = [...byConv.keys()];
+    const msgs: StoredMessage[] = rows.map((r) => ({ conversationId: r.conversation_id, role: r.role, text: r.text, at: r.created_at }));
+    const ids = [...new Set(msgs.map((m) => m.conversationId))];
     const meta = new Map<string, Conversation>();
     for (let i = 0; i < ids.length; i += 50) {
       const chunk = ids.slice(i, i + 50).join(',');
       const convs = await this.rest<{ id: string; data: Conversation }[]>('conversations', { query: `select=id,data&id=in.(${chunk})` });
       for (const c of convs) meta.set(c.id, c.data);
     }
-    return ids
-      .map((id) => {
-        const messages = byConv.get(id)!;
-        const c = meta.get(id);
-        return { id, startedAt: c?.createdAt ?? messages[0]!.at, role: c?.role, goal: c?.goal, leadStatus: c?.leadStatus, refs: c?.refs, messages };
-      })
-      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    return buildTranscripts(msgs, (id) => meta.get(id));
   }
 
   async adminStats(): Promise<AdminStats> {

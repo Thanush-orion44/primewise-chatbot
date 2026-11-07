@@ -84,6 +84,38 @@ describe('chat log', () => {
     expect(xml).toContain('Reference given to visitor');
   });
 
+  it('every time the chat is opened it becomes its own conversation, even if the tab kept the old id', async () => {
+    const store = new MemoryStore(() => NOW);
+    app = await buildApp({ config: makeConfig({ ADMIN_TOKEN: TOKEN }), deps: makeDeps({ store }) });
+    const a = (await chat(app, { input: { type: 'start' } })).json();
+    await chat(app, { conversationId: a.conversationId, input: { type: 'action', id: 'role:founder' } });
+    // Page reload: the widget still holds the old id and sends start again.
+    const b = (await chat(app, { conversationId: a.conversationId, input: { type: 'start' } })).json();
+    expect(b.conversationId).not.toBe(a.conversationId);
+    await chat(app, { conversationId: b.conversationId, input: { type: 'action', id: 'role:investor' } });
+
+    const day = NOW.toISOString().slice(0, 10);
+    const json = (await app.inject({ method: 'GET', url: `/admin/transcripts?from=${day}&to=${day}`, headers: { authorization: `Bearer ${TOKEN}` } })).json();
+    expect(json.count).toBe(2);
+    expect(json.conversations.map((c: { role: string }) => c.role).sort()).toEqual(['founder', 'investor']);
+  });
+
+  it('splits older logs that reused one conversation id for several visits', async () => {
+    const store = new MemoryStore(() => NOW);
+    const at = (m: number) => new Date(NOW.getTime() + m * 60_000).toISOString();
+    const rows = [
+      ['user', '[start]', 0], ['bot', 'Hi', 0], ['user', "Pressed: I'm a founder", 1], ['bot', 'Thanks. Reference: PW-26B6B9C5', 2],
+      ['user', 'Opened the chat', 20], ['bot', 'Hi again', 20], ['user', "Pressed: I'm an investor", 21],
+    ] as const;
+    for (const [role, text, m] of rows) await store.appendMessage({ conversationId: 'c1', role, text, at: at(m) });
+    const list = await store.listTranscripts({ from: at(-1), to: at(60) });
+    expect(list).toHaveLength(2);
+    expect(list.map((t) => t.role)).toEqual(['founder', 'investor']);
+    expect(list[0]!.refs).toEqual(['PW-26B6B9C5']);
+    expect(list[1]!.segment).toBe(2);
+    expect(list[1]!.messages).toHaveLength(3);
+  });
+
   it('needs the admin token and a valid range', async () => {
     app = await buildApp({ config: makeConfig({ ADMIN_TOKEN: TOKEN }), deps: makeDeps() });
     expect((await app.inject({ method: 'GET', url: '/admin/transcripts.docx' })).statusCode).toBe(401);
